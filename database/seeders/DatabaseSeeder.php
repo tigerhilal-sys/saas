@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
         $db = DB::connection('platform');
         $plans = [
             ['basic', 'الأساسية', 'لفرع واحد', 5900, 52900, 1, 5, 0, false],
-            ['pro', 'الاحترافية', 'للمطاعم النشطة وربط الكاشير', 14900, 149000, 3, 20, 200, true],
+            ['pro', 'الاحترافية', 'للمطاعم النشطة وربط الكاشير', 12900, 129000, 3, 20, 200, true],
             ['enterprise', 'المؤسسية', 'للسلاسل متعددة الفروع', 39900, 399000, 10, 60, 1000, true],
         ];
         foreach ($plans as $i => [$code, $name, $desc, $m, $y, $branches, $staff, $sms, $pos]) {

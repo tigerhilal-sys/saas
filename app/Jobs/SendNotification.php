@@ -46,6 +46,14 @@ class SendNotification implements ShouldQueue
         });
     }
 
+    /** رسالة عربية واحدة (70 حرفًا)؛ الرابط أو الاسم الطويل يضاعف تكلفتها. */
+    public static function smsText(string $tradeName, string $number): string
+    {
+        $tail = ": طلبك رقم {$number} جاهز للاستلام.";
+
+        return mb_substr($tradeName, 0, max(0, 70 - mb_strlen($tail))).$tail;
+    }
+
     private function push(Push $push, Order $order, Tenant $tenant, Branch $branch): array
     {
         if (! Push::configured()) {
@@ -88,7 +96,7 @@ class SendNotification implements ShouldQueue
             return ['skipped', 'انتهى رصيد الرسائل'];
         }
         try {
-            $sms->send($phone, "{$tenant->trade_name}: طلبك رقم {$order->number} جاهز. {$order->trackingUrl()}");
+            $sms->send($phone, self::smsText($tenant->trade_name, $order->number));
         } catch (\Throwable $e) {
             if ($source === 'pack') {
                 Tenant::where('id', $tenant->id)->increment('sms_credits');

@@ -246,4 +246,11 @@ class OrdersCallingTest extends TestCase
         $this->getJson("/t/{$tokens[0]}/status")->assertStatus(429);
         $this->getJson("/t/{$tokens[1]}/status")->assertOk();
     }
+
+    public function test_ready_sms_always_fits_one_arabic_message(): void
+    {
+        $text = \App\Jobs\SendNotification::smsText(str_repeat('م', 80), str_repeat('9', 20));
+        $this->assertSame(70, mb_strlen($text));
+        $this->assertStringContainsString(str_repeat('9', 20), $text);
+    }
 }

@@ -34,11 +34,11 @@ class BillingTest extends TestCase
         $this->simulatorGateway();
         $t = $this->makeTenant();
         Settings::set('pricing_published', false);
-        $this->loginAs($t->owner)->get('/app/billing')->assertSee('لم تُنشر الأسعار')->assertDontSee('149.00');
+        $this->loginAs($t->owner)->get('/app/billing')->assertSee('لم تُنشر الأسعار')->assertDontSee('129.00');
         $this->loginAs($t->owner)->post('/app/billing/checkout', ['plan' => $this->plan('pro')->id, 'period' => 'monthly'])->assertSessionHasErrors('plan');
         $this->get('/')->assertSee('تُعلن الأسعار قريبًا');
         Settings::set('pricing_published', true);
-        $this->loginAs($t->owner)->get('/app/billing')->assertSee('149.00');
+        $this->loginAs($t->owner)->get('/app/billing')->assertSee('129.00');
         $this->get('/')->assertSee('59.00');
     }
 
@@ -50,14 +50,14 @@ class BillingTest extends TestCase
 
         $p = $this->pay($t);
         $this->assertSame('paid', $p->status);
-        $this->assertSame([14900, 2235, 17135], [$p->net, $p->vat, $p->total]);
+        $this->assertSame([12900, 1935, 14835], [$p->net, $p->vat, $p->total]);
         $sub = $this->sub($t);
         $this->assertSame('active', $sub->status);
         // الاشتراك أثناء التجربة لا يُهدر أيامها.
         $this->assertTrue($sub->ends_at->equalTo($t->tenant->trial_ends_at->copy()->addMonthNoOverflow()));
         $invoice = Invoice::sole();
         $this->assertTrue($invoice->is_tax_invoice);
-        $this->assertSame(17135, $invoice->total);
+        $this->assertSame(14835, $invoice->total);
         $tlv = base64_decode($invoice->qr);
         $this->assertStringContainsString('300000000000003', $tlv);
         $this->assertStringContainsString('171.35', $tlv);
@@ -193,7 +193,7 @@ class BillingTest extends TestCase
         $up = $this->pay($t, 'pro');
         $this->assertSame('upgrade', $up->purpose);
         $this->assertTrue($up->credit > 2500 && $up->credit < 3300, "credit={$up->credit}");
-        $this->assertSame(14900 - $up->credit, $up->total);
+        $this->assertSame(12900 - $up->credit, $up->total);
         $this->assertSame($this->plan('pro')->id, $this->sub($t)->plan_id);
 
         $this->loginAs($t->owner)->post('/app/billing/checkout', ['plan' => $this->plan('basic')->id, 'period' => 'monthly'])
@@ -219,10 +219,10 @@ class BillingTest extends TestCase
         Coupon::on('platform')->create(['code' => 'FREE', 'type' => 'percent', 'value' => 100]);
         $a = $this->makeTenant();
         $b = $this->makeTenant();
-        $this->assertSame(11920, $this->pay($a, extra: ['coupon' => 'welcome20'])->total);
+        $this->assertSame(10320, $this->pay($a, extra: ['coupon' => 'welcome20'])->total);
         $this->loginAs($b->owner)->post('/app/billing/checkout', ['plan' => $this->plan('pro')->id, 'period' => 'monthly', 'coupon' => 'WELCOME20'])
             ->assertSessionHasErrors('coupon');
-        $this->assertSame(13900, $this->pay($b)->total, 'العرض التلقائي');
+        $this->assertSame(11900, $this->pay($b)->total, 'العرض التلقائي');
         $free = $this->pay($this->makeTenant(), 'basic', 'monthly', extra: ['coupon' => 'FREE']);
         $this->assertSame(['paid', 0], [$free->status, $free->total]);
     }
@@ -248,8 +248,8 @@ class BillingTest extends TestCase
         $up = $this->pay($t, 'enterprise');
 
         $this->assertSame('upgrade', $up->purpose);
-        $this->assertSame(14900, $up->credit);
-        $this->assertSame(39900 - 14900, $up->total);
+        $this->assertSame(12900, $up->credit);
+        $this->assertSame(39900 - 12900, $up->total);
         // الترقية أثناء التجربة لا تأكل أيامها.
         $this->assertTrue($this->sub($t)->starts_at->equalTo($trialEnd));
         $this->assertTrue($this->sub($t)->ends_at->equalTo($trialEnd->copy()->addMonthNoOverflow()));
@@ -266,7 +266,7 @@ class BillingTest extends TestCase
             ->assertSessionHasErrors('plan');
         $up = $this->pay($t, 'pro', 'yearly');
         $this->assertSame('paid', $up->status);
-        $this->assertSame(149000 - $up->credit, $up->total);
+        $this->assertSame(129000 - $up->credit, $up->total);
     }
 
     public function test_paying_after_an_extended_trial_starts_a_fresh_period(): void

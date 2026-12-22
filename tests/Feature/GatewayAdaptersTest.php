@@ -57,10 +57,10 @@ class GatewayAdaptersTest extends TestCase
                 return Http::response(['id' => 'inv_1', 'url' => 'https://checkout.moyasar.com/invoices/inv_1'], 201);
             }
 
-            return Http::response(['id' => 'inv_1', 'status' => 'paid', 'amount' => 14900, 'currency' => 'SAR', 'metadata' => ['reference' => $ref]]);
+            return Http::response(['id' => 'inv_1', 'status' => 'paid', 'amount' => 12900, 'currency' => 'SAR', 'metadata' => ['reference' => $ref]]);
         });
         $p = $this->start($t);
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.moyasar.com/v1/invoices' && $r['amount'] === 14900
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.moyasar.com/v1/invoices' && $r['amount'] === 12900
             && $r->header('Authorization')[0] === 'Basic '.base64_encode('sk_test_x:'));
         $body = ['id' => 'e1', 'secret_token' => 'bad', 'data' => ['metadata' => ['reference' => $p->reference], 'invoice_id' => 'inv_1']];
         $this->send('moyasar', json_encode($body))->assertStatus(401);
@@ -80,12 +80,12 @@ class GatewayAdaptersTest extends TestCase
                 return Http::response(['id' => 'chg_1', 'transaction' => ['url' => 'https://checkout.tap.company/x']]);
             }
 
-            return Http::response(['id' => 'chg_1', 'status' => 'CAPTURED', 'amount' => 149.0, 'currency' => 'SAR', 'reference' => ['order' => $ref]]);
+            return Http::response(['id' => 'chg_1', 'status' => 'CAPTURED', 'amount' => 129.0, 'currency' => 'SAR', 'reference' => ['order' => $ref]]);
         });
         $p = $this->start($t);
-        $body = json_encode(['id' => 'chg_1', 'amount' => 149.0, 'currency' => 'SAR', 'status' => 'CAPTURED', 'reference' => ['gateway' => 'g', 'payment' => 'p', 'order' => $p->reference], 'transaction' => ['created' => '1']]);
+        $body = json_encode(['id' => 'chg_1', 'amount' => 129.0, 'currency' => 'SAR', 'status' => 'CAPTURED', 'reference' => ['gateway' => 'g', 'payment' => 'p', 'order' => $p->reference], 'transaction' => ['created' => '1']]);
         $this->send('tap', $body, ['hashstring' => 'nope'])->assertStatus(401);
-        $hash = hash_hmac('sha256', 'x_idchg_1x_amount149.00x_currencySARx_gateway_referencegx_payment_referencepx_statusCAPTUREDx_created1', 'sk_test_tap');
+        $hash = hash_hmac('sha256', 'x_idchg_1x_amount129.00x_currencySARx_gateway_referencegx_payment_referencepx_statusCAPTUREDx_created1', 'sk_test_tap');
         $this->send('tap', $body, ['hashstring' => $hash])->assertOk();
         $this->assertActivated($t, $p);
     }
@@ -102,10 +102,10 @@ class GatewayAdaptersTest extends TestCase
                 return Http::response(['tran_ref' => 'TST1', 'redirect_url' => 'https://secure.paytabs.sa/payment/page/x']);
             }
 
-            return Http::response(['tran_ref' => 'TST1', 'cart_id' => $ref, 'cart_amount' => '149.00', 'cart_currency' => 'SAR', 'payment_result' => ['response_status' => 'A']]);
+            return Http::response(['tran_ref' => 'TST1', 'cart_id' => $ref, 'cart_amount' => '129.00', 'cart_currency' => 'SAR', 'payment_result' => ['response_status' => 'A']]);
         });
         $p = $this->start($t);
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://secure.paytabs.sa/payment/request' && $r->header('authorization')[0] === 'SKEY' && $r['cart_amount'] == 149.0);
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://secure.paytabs.sa/payment/request' && $r->header('authorization')[0] === 'SKEY' && $r['cart_amount'] == 129.0);
         $body = json_encode(['tran_ref' => 'TST1', 'cart_id' => $p->reference, 'payment_result' => ['response_status' => 'A']]);
         $this->send('paytabs', $body, ['signature' => 'nope'])->assertStatus(401);
         $this->send('paytabs', $body, ['signature' => hash_hmac('sha256', $body, 'SKEY')])->assertOk();
@@ -125,7 +125,7 @@ class GatewayAdaptersTest extends TestCase
                 return Http::response(['id' => 'chk_1']);
             }
 
-            return Http::response(['amount' => '149.00', 'currency' => 'SAR', 'merchantTransactionId' => $ref, 'result' => ['code' => '000.100.110']]);
+            return Http::response(['amount' => '129.00', 'currency' => 'SAR', 'merchantTransactionId' => $ref, 'result' => ['code' => '000.100.110']]);
         });
         $p = $this->start($t);
         $this->loginAs($t->owner)->get('/app/billing/hyperpay/'.$p->reference)->assertOk()
