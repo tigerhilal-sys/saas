@@ -156,6 +156,7 @@ const shot = (page, name, full = false) => page.screenshot({ path: `${SHOTS}/${n
     const p = owner.page;
     await p.goto(`${BASE}/app/orders`);
     await p.fill('form[data-reset] [name=number]', '42');
+    await p.fill('form[data-reset] [name=phone]', '0551234567');
     await p.getByRole('button', { name: '＋ طلب جديد' }).click();
     await p.locator('#last-order:not(.hidden)').waitFor();
     await p.goto(await p.locator('#last-order').getAttribute('href'));
@@ -262,6 +263,7 @@ const shot = (page, name, full = false) => page.screenshot({ path: `${SHOTS}/${n
       assert(!p.url().endsWith('/login'), `لم تُفتح ${path || '/'}: أعيد التوجيه لصفحة الدخول`);
       const html = await p.content();
       assert(!html.includes(trackUrl.split('/').pop()), `رمز تتبع ظاهر في ${path}`);
+      assert(!html.includes('551234567'), `جوال عميل ظاهر في ${path}`);
       if (path === '') await shot(p, 'admin-dashboard', true);
       if (path === '/tenants') await shot(p, 'admin-tenants', true);
     }
