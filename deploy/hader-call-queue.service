@@ -1,0 +1,13 @@
+[Unit]
+Description=HADER CALL queue worker
+After=network.target postgresql.service
+
+[Service]
+User=www-data
+WorkingDirectory=/var/www/hader-call
+ExecStart=/usr/bin/php artisan queue:work --sleep=1 --tries=3 --max-time=3600
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

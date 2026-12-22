@@ -3,6 +3,9 @@
 return [
     'admin_path' => env('HADER_ADMIN_PATH', 'admin'),
 
+    // فقط إن كان أمام الخادم موازن أو CDN.
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
+
     // محاكي الدفع المحلي: لا يعمل إطلاقًا في بيئة الإنتاج (انظر App\Payments\Gateways).
     'payment_simulator' => (bool) env('HADER_PAYMENT_SIMULATOR', false),
 

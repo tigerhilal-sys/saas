@@ -17,6 +17,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($proxies = config('hader.trusted_proxies')) {
+            \Illuminate\Http\Middleware\TrustProxies::at($proxies);
+        }
         if ($this->app->isProduction()) {
             URL::forceScheme('https');
         }
