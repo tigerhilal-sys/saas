@@ -66,14 +66,15 @@ class Odoo extends Connector
                 'params' => ['service' => $service, 'method' => $m, 'args' => $args],
             ])->throw()->json();
             if (isset($r['error'])) {
-                throw new \RuntimeException($r['error']['data']['message'] ?? 'خطأ من Odoo');
+                // نص خطأ Odoo قد يحمل بيانات سجلات؛ لا يُحفظ.
+                throw new PosError('رفض Odoo الطلب. تحقق من صلاحيات المستخدم واسم قاعدة البيانات.');
             }
 
             return $r['result'];
         };
         $uid = $rpc('common', 'authenticate', [$db, $c->settings['username'] ?? '', $key, (object) []]);
         if (! $uid) {
-            throw new \RuntimeException('رفض Odoo بيانات الدخول.');
+            throw new PosError('رفض Odoo بيانات الدخول.');
         }
 
         return $rpc('object', 'execute_kw', [$db, $uid, $key, $model, $method, [], $kwargs]);

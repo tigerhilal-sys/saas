@@ -28,11 +28,21 @@ class Webhook extends Connector
         ];
     }
 
+    public static function auth(): string
+    {
+        return 'سر توقيع يولّده حاضر نداء لهذا الفرع';
+    }
+
+    public static function activeTest(): bool
+    {
+        return false;
+    }
+
     public function testConnection(PosConnection $c): string
     {
         return $c->last_success_at
             ? 'آخر إشعار موقّع وصل: '.dt($c->last_success_at)
-            : throw new \RuntimeException('لم يصل أي إشعار موقّع بعد.');
+            : throw new PosError('لم يصل أي إشعار موقّع بعد.');
     }
 
     public function verify(Request $request, PosConnection $c): bool
@@ -55,7 +65,7 @@ class Webhook extends Connector
         };
         $id = $get('map_id', 'id');
         if ($id === null || $id === '') {
-            throw new \RuntimeException('لا يوجد معرّف طلب في الحمولة.');
+            throw new PosError('لا يوجد معرّف طلب في الحمولة.');
         }
         $status = strtolower((string) $get('map_status', 'status'));
 

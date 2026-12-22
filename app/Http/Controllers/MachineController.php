@@ -12,6 +12,7 @@ use App\Payments\Gateways;
 use App\Payments\InvalidSignature;
 use App\Pos\Hub;
 use App\Pos\NormalizedOrder;
+use App\Pos\Providers;
 use App\Services\Access;
 use App\Services\Billing;
 use App\Support\Tenancy;
@@ -63,7 +64,8 @@ class MachineController
         abort_unless($tenantId !== null, 404);
         Tenancy::set($tenantId);
         $c = PosConnection::where('public_id', $publicId)->firstOrFail();
-        abort_if($c->status === 'disabled', 403);
+        abort_if(in_array($c->status, ['disabled', 'disconnected'], true), 403);
+        abort_unless(Providers::usable(Tenant::findOrFail($tenantId), $c->provider), 403);
         $connector = Hub::make($c->provider);
         if (! $connector->verify($request, $c)) {
             return response()->json(['message' => 'invalid signature'], 401);
@@ -93,8 +95,10 @@ class MachineController
         abort_unless($tenantId !== null, 401, 'invalid api key');
         Tenancy::set($tenantId);
         $c = PosConnection::where('api_key_hash', $hash)->firstOrFail();
-        abort_if($c->status === 'disabled', 403, 'connection disabled');
-        abort_unless(Access::operational(Tenant::findOrFail($tenantId)), 402, 'subscription inactive');
+        abort_if(in_array($c->status, ['disabled', 'disconnected'], true), 403, 'connection disabled');
+        $tenant = Tenant::findOrFail($tenantId);
+        abort_unless(Access::operational($tenant), 402, 'subscription inactive');
+        abort_unless(Providers::usable($tenant, $c->provider), 403, 'integration not available');
 
         return $c;
     }

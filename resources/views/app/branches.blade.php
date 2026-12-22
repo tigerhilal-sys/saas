@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'الفروع')
 @section('content')
-<h1>الفروع <span class="badge">{{ $branches->where('is_active', true)->count() }} / {{ $max }}</span></h1>
+<h1>{{ $me->role === 'owner' ? 'الفروع' : 'فرعي' }} @if ($me->role === 'owner')<span class="badge">{{ $branches->where('is_active', true)->count() }} / {{ $max }}</span>@endif</h1>
 <div class="grid2">@foreach ($branches as $b)
   <form class="card" method="post" action="{{ route('app.branches.update', $b->id) }}">@csrf
     <div class="field"><label>الاسم<input name="name" value="{{ $b->name }}" required></label></div>

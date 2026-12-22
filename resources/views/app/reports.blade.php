@@ -4,7 +4,7 @@
 <h1>التقارير</h1>
 <form class="card row" method="get">
   <label>من<input type="date" name="from" value="{{ $from }}"></label><label>إلى<input type="date" name="to" value="{{ $to }}"></label>
-  <label>الفرع<select name="branch"><option value="">الكل</option>@foreach ($branches as $b)<option value="{{ $b->id }}" @selected((int) request('branch') === $b->id)>{{ $b->name }}</option>@endforeach</select></label>
+  <label>الفرع<select name="branch">@if ($me->role === 'owner')<option value="">الكل</option>@endif @foreach ($branches as $b)<option value="{{ $b->id }}" @selected((int) request('branch') === $b->id)>{{ $b->name }}</option>@endforeach</select></label>
   <button class="btn">عرض</button><a class="btn ghost" href="{{ route('app.reports.csv', request()->query()) }}">تصدير CSV</a>
 </form>
 <div class="grid sp">

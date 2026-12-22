@@ -20,7 +20,12 @@ class SecurityHeaders
             $script .= ' '.$hp;
             $extra = "; frame-src $hp; connect-src 'self' $hp; style-src 'self' 'unsafe-inline' $hp; img-src 'self' data: $hp";
         }
-        $formAction = $request->routeIs('app.billing*') ? "'self' ".self::CHECKOUT_HOSTS : "'self'";
+        $formAction = match (true) {
+            $request->routeIs('app.billing*') => "'self' ".self::CHECKOUT_HOSTS,
+            // زر الربط عبر OAuth يُحوَّل من صفحة أنظمة الكاشير إلى صفحة الموافقة لدى المزود.
+            $request->routeIs('app.pos*') => "'self' https://connect.squareup.com https://connect.squareupsandbox.com",
+            default => "'self'",
+        };
         $csp = "default-src 'self'; script-src $script; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action $formAction";
         if ($extra) {
             $csp = "default-src 'self'; script-src $script; frame-ancestors 'none'; base-uri 'self'; object-src 'none'$extra";

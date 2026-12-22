@@ -6,6 +6,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Registration;
 use App\Support\Audit;
+use App\Support\Sessions;
 use App\Support\Settings;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
@@ -55,7 +56,7 @@ class AuthController
         Tenancy::set($user->tenant_id);
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
-        $request->session()->put('tenant_id', $user->tenant_id);
+        $request->session()->put(['tenant_id' => $user->tenant_id, 'sv' => (int) $user->session_version]);
     }
 
     public function verifyForm()
@@ -167,7 +168,7 @@ class AuthController
         abort_unless($request->hasValidSignature() && Str::isUuid($request->query('t')), 403, 'الرابط منتهي أو غير صالح.');
         Tenancy::set($request->query('t'));
         $user = User::find((int) $request->query('u'));
-        abort_unless($user && hash_equals(substr(hmac($user->password), 0, 20), (string) $request->query('h')), 403, 'الرابط مستخدم.');
+        abort_unless($user && $user->is_active && hash_equals(substr(hmac($user->password), 0, 20), (string) $request->query('h')), 403, 'الرابط مستخدم.');
 
         return $user;
     }
@@ -184,6 +185,7 @@ class AuthController
         $user = $this->resetUser($request);
         $request->validate(['password' => ['required', 'confirmed', Password::min(8)->letters()->numbers(), 'max:72']]);
         $user->update(['password' => $request->input('password')]);
+        Sessions::revoke($user);
         Audit::log('password.reset', [], $user->tenant_id);
 
         return redirect()->route('login')->with('ok', 'تم تغيير كلمة المرور.');

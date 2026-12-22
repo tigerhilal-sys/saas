@@ -114,8 +114,8 @@ class Tick extends Command
 
     private function pos(string $id): void
     {
-        foreach (PosConnection::where('status', '<>', 'disabled')->get(['id', 'provider', 'failures', 'last_error_at']) as $c) {
-            if (Hub::make($c->provider)::mode() !== 'poll') {
+        foreach (PosConnection::whereNotIn('status', ['disabled', 'disconnected'])->get(['id', 'provider', 'settings', 'failures', 'last_error_at']) as $c) {
+            if (! Hub::make($c->provider)->polls($c)) {
                 continue;
             }
             // تباعد متزايد عند الفشل المتكرر (دقيقة لكل فشل).
@@ -131,6 +131,7 @@ class Tick extends Command
         DB::table('verification_codes')->where('expires_at', '<', now()->subDay())->delete();
         DB::table('push_subscriptions')->where('created_at', '<', now()->subDays(3))->delete();
         DB::table('pos_events')->where('created_at', '<', now()->subDays(30))->delete();
+        DB::table('pos_connection_logs')->where('created_at', '<', now()->subDays(90))->delete();
         Tenant::where('id', $id)->where('status', 'pending')->where('created_at', '<', now()->subHours(48))->delete();
     }
 }

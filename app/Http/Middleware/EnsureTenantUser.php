@@ -16,12 +16,16 @@ class EnsureTenantUser
     {
         $user = Auth::guard('web')->user();
         $tenant = $user ? Tenant::find(Tenancy::id()) : null;
-        if (! $user || ! $tenant || ! $user->is_active || $user->tenant_id !== $tenant->id) {
+        if (! $user || ! $tenant || $user->tenant_id !== $tenant->id) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
 
-            return redirect()->route('login');
+            return $request->expectsJson()
+                ? response()->json(['message' => 'Unauthenticated.'], 401)
+                : redirect()->route('login');
         }
+        // من هنا فصاعدًا تقيد قاعدة البيانات نفسها كل استعلام بدور المستخدم وفرعه.
+        Tenancy::actAs($user);
         $state = Access::state($tenant);
         if ($state === 'pending') {
             return redirect()->route('verify');

@@ -14,6 +14,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $db = DB::connection('platform');
+        // الموصلات المنفَّذة متاحة افتراضيًا؛ مالك المنصة يعطلها من «تكاملات POS».
+        foreach (['custom', 'webhook', 'odoo', 'square'] as $provider) {
+            $db->table('pos_providers')->insertOrIgnore(['provider' => $provider, 'is_enabled' => true]);
+        }
         $plans = [
             ['basic', 'الأساسية', 'لفرع واحد', 5900, 52900, 1, 5, 0, false],
             ['pro', 'الاحترافية', 'للمطاعم النشطة وربط الكاشير', 12900, 129000, 3, 20, 200, true],

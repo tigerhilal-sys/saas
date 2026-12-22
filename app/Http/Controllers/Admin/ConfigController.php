@@ -6,10 +6,13 @@ use App\Models\Coupon;
 use App\Models\PaymentGateway;
 use App\Models\Plan;
 use App\Payments\Gateways;
+use App\Pos\Connector;
+use App\Pos\Hub;
 use App\Support\Audit;
 use App\Support\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -41,7 +44,12 @@ class ConfigController
         ]);
         $values = array_merge(collect($d)->except('id')->all(), [
             'price_monthly' => (int) round($d['price_monthly'] * 100), 'price_yearly' => (int) round($d['price_yearly'] * 100),
-            'features' => ['pos' => $request->boolean('f_pos'), 'reports_export' => true], 'is_active' => $request->boolean('is_active'),
+            'features' => [
+                'pos' => $request->boolean('f_pos'), 'reports_export' => true,
+                // الأنظمة المتاحة في هذه الباقة (من المنفَّذة فعلًا).
+                'pos_providers' => array_values(array_intersect(self::connectorKeys(), (array) $request->input('f_providers', []))),
+            ],
+            'is_active' => $request->boolean('is_active'),
         ]);
         $plan = $request->filled('id') ? Plan::on('platform')->findOrFail($d['id']) : (new Plan)->setConnection('platform');
         if (Plan::on('platform')->where('code', $d['code'])->where('id', '<>', $plan->id ?? 0)->exists()) {
@@ -80,6 +88,44 @@ class ConfigController
         Audit::log('admin.coupon_toggled', ['code' => $c->code, 'active' => $c->is_active]);
 
         return back();
+    }
+
+    // ===== موصلات الكاشير =====
+
+    /** @return list<string> الموصلات المنفَّذة والقابلة للربط. */
+    public static function connectorKeys(): array
+    {
+        return array_keys(array_filter(Hub::CONNECTORS, fn ($class) => $class::AVAILABILITY === Connector::AVAILABILITY));
+    }
+
+    /**
+     * تفعيل الموصل ومفاتيح تطبيق المنصة المركزية. لا تمس هذه الصفحة بيانات
+     * حسابات المنشآت لدى المزودين، ولا صلاحية لدور المنصة على قراءتها.
+     */
+    public function saveProvider(Request $request, string $provider)
+    {
+        abort_unless(in_array($provider, self::connectorKeys(), true), 404);
+        $class = Hub::CONNECTORS[$provider];
+        $d = $request->validate(['mode' => ['nullable', 'in:sandbox,production'], 'keys' => ['array'], 'keys.*' => ['nullable', 'string', 'max:300']]);
+        $table = DB::connection('platform')->table('pos_providers');
+        $row = (clone $table)->where('provider', $provider)->first();
+        $keys = $row?->credentials ? json_decode(Crypt::decryptString($row->credentials), true) : [];
+        $changed = [];
+        foreach (array_keys($class::appFields()) as $field) {
+            // الحقل الفارغ يُبقي القيمة المحفوظة؛ القيم لا تعود إلى المتصفح.
+            $v = trim((string) ($d['keys'][$field] ?? ''));
+            if ($v !== '') {
+                $keys[$field] = $v;
+                $changed[] = $field;
+            }
+        }
+        $table->updateOrInsert(['provider' => $provider], [
+            'is_enabled' => $request->boolean('is_enabled'), 'mode' => $d['mode'] ?? $row->mode ?? 'sandbox',
+            'credentials' => $keys ? Crypt::encryptString(json_encode($keys)) : null, 'updated_at' => now(),
+        ]);
+        Audit::log('admin.pos_provider_saved', ['provider' => $provider, 'enabled' => $request->boolean('is_enabled'), 'changed' => $changed]);
+
+        return back()->with('ok', 'حُفظ.');
     }
 
     // ===== Payment Gateway Settings =====

@@ -30,6 +30,29 @@ abstract class Connector
         return 'push';
     }
 
+    /** مفاتيح تطبيق مركزية يديرها مالك المنصة (ليست بيانات حساب المنشأة). @return array<string,string> */
+    public static function appFields(): array
+    {
+        return [];
+    }
+
+    /** مصادقة المنشأة كما يعتمدها المزود. */
+    public static function auth(): string
+    {
+        return 'مفتاح API من المزود';
+    }
+
+    /** هل يختبر testConnection المزود نفسه؟ false: الدليل الوحيد هو وصول طلب حقيقي. */
+    public static function activeTest(): bool
+    {
+        return true;
+    }
+
+    public function polls(PosConnection $c): bool
+    {
+        return static::mode() === 'poll';
+    }
+
     abstract public function testConnection(PosConnection $c): string;
 
     /** التحقق من أصالة الإشعار الوارد. */

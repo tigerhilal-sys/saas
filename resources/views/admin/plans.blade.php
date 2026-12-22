@@ -13,6 +13,11 @@
     </div>
     <div class="field"><label>الوصف<input name="description" value="{{ $p?->description }}"></label></div>
     <label class="check"><input type="checkbox" name="f_pos" value="1" @checked($p?->features['pos'] ?? false)> ربط أنظمة الكاشير</label>
+    <fieldset><legend class="small">الأنظمة المتاحة في الباقة</legend>
+      @foreach (\App\Http\Controllers\Admin\ConfigController::connectorKeys() as $key)
+        <label class="check"><input type="checkbox" name="f_providers[]" value="{{ $key }}" @checked(! isset($p?->features['pos_providers']) || in_array($key, $p->features['pos_providers'], true))> {{ \App\Pos\Hub::CONNECTORS[$key]::label() }}</label>
+      @endforeach
+    </fieldset>
     <label class="check"><input type="checkbox" name="is_active" value="1" @checked($p?->is_active ?? true)> متاحة</label>
     <button class="btn sm sp">حفظ</button>
   </form>@endforeach

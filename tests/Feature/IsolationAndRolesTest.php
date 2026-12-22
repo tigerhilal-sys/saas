@@ -39,7 +39,8 @@ class IsolationAndRolesTest extends TestCase
         $as()->post("/app/pos/{$posB->id}/delete")->assertNotFound();
         $as()->post('/app/staff', ['name' => 'n', 'email' => 'x1@example.test', 'password' => 'Secret123', 'role' => 'cashier', 'branch_id' => $b->branch->id])
             ->assertSessionHasErrors('branch_id');
-        $as()->get('/app/orders?branch='.$b->branch->id)->assertOk()->assertDontSee($b->branch->screen_token);
+        $as()->get('/app/orders?branch='.$b->branch->id)->assertNotFound();
+        $as()->get('/app/orders')->assertOk()->assertDontSee($b->branch->screen_token);
         $as()->get('/app/staff')->assertDontSee($staffB->email);
         $this->inTenant($b);
         $this->assertSame('received', $theirs->fresh()->status);
@@ -131,7 +132,8 @@ class IsolationAndRolesTest extends TestCase
         $this->loginAs($manager)->get('/app/billing')->assertForbidden();
         $this->loginAs($manager)->post('/app/staff', ['name' => 'n', 'email' => 'm2@example.test', 'password' => 'Secret123', 'role' => 'manager'])
             ->assertSessionHasErrors('role');
-        $this->loginAs($manager)->post("/app/staff/{$t->owner->id}", ['role' => 'cashier'])->assertForbidden();
+        // المالك خارج نطاق فرع المدير: غير موجود بالنسبة له.
+        $this->loginAs($manager)->post("/app/staff/{$t->owner->id}", ['role' => 'cashier'])->assertNotFound();
     }
 
     public function test_11b_staff_bound_to_a_branch_sees_only_that_branch(): void

@@ -8,6 +8,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Settings;
+use App\Support\Tenancy;
 
 /** المصدر الوحيد لقرار: هل تعمل الخدمة المدفوعة لهذه المنشأة الآن؟ */
 final class Access
@@ -67,12 +68,12 @@ final class Access
 
     public static function canAddBranch(Tenant $t): bool
     {
-        return Branch::where('is_active', true)->count() < (self::plan($t)?->max_branches ?? 1);
+        return Tenancy::unscoped(fn () => Branch::where('is_active', true)->count()) < (self::plan($t)?->max_branches ?? 1);
     }
 
     public static function canAddStaff(Tenant $t): bool
     {
-        return User::where('tenant_id', $t->id)->where('is_active', true)->count() < (self::plan($t)?->max_staff ?? 1);
+        return Tenancy::unscoped(fn () => User::where('tenant_id', $t->id)->where('is_active', true)->count()) < (self::plan($t)?->max_staff ?? 1);
     }
 
     public static function hasFeature(Tenant $t, string $feature): bool

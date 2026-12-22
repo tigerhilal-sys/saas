@@ -11,7 +11,7 @@
           ['app.screens', 'شاشة النداء', ['owner','manager','cashier']], ['app.kitchen', 'شاشة التجهيز', ['owner','manager','cashier','kitchen']],
           ['app.branches', 'الفروع', ['owner','manager']], ['app.staff', 'الموظفون', ['owner','manager']],
           ['app.pos', 'أنظمة الكاشير', ['owner','manager']], ['app.qr', 'QR', ['owner','manager']],
-          ['app.identity', 'إعدادات الهوية', ['owner','manager']], ['app.reports', 'التقارير', ['owner','manager']],
+          ['app.identity', 'إعدادات الهوية', ['owner']], ['app.reports', 'التقارير', ['owner','manager']],
           ['app.ratings', 'التقييمات', ['owner','manager']], ['app.billing', 'الاشتراك والفواتير', ['owner']],
           ['app.account', 'إعدادات الحساب', ['owner','manager','cashier','kitchen']],
         ];

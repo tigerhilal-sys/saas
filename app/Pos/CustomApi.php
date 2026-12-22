@@ -17,10 +17,20 @@ class CustomApi extends Connector
         return 'يعمل الآن. يرسل نظام الكاشير الطلبات إلى واجهة REST بمفتاح API (انظر توثيق API).';
     }
 
+    public static function auth(): string
+    {
+        return 'مفتاح API يولّده حاضر نداء لهذا الفرع';
+    }
+
+    public static function activeTest(): bool
+    {
+        return false;
+    }
+
     public function testConnection(PosConnection $c): string
     {
         return $c->last_success_at
             ? 'آخر طلب وصل: '.dt($c->last_success_at)
-            : throw new \RuntimeException('لم يصل أي طلب بعد. أرسل طلبًا تجريبيًا من نظام الكاشير.');
+            : throw new PosError('لم يصل أي طلب بعد. أرسل طلبًا تجريبيًا من نظام الكاشير.');
     }
 }

@@ -68,6 +68,8 @@ abstract class TestCase extends BaseTestCase
     protected function staff(object $t, string $role, ?int $branch = null): User
     {
         Tenancy::set($t->id);
+        // المدير لا يكون بلا فرع: الافتراضي هو الفرع الرئيسي.
+        $branch ??= $role === 'manager' ? $t->branch->id : null;
 
         return User::create(['tenant_id' => $t->id, 'branch_id' => $branch, 'name' => $role,
             'email' => $role.(++self::$seq).'@example.test', 'password' => 'Secret123', 'role' => $role])->refresh();

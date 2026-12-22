@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\PosConnection;
 use App\Models\Tenant;
 use App\Pos\Hub;
+use App\Pos\Providers;
 use App\Services\Access;
 use App\Support\Tenancy;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -33,7 +34,9 @@ class PollPosConnection implements ShouldBeUnique, ShouldQueue
     {
         Tenancy::run($this->tenantId, function () use ($hub) {
             $c = PosConnection::find($this->connectionId);
-            if (! $c || $c->status === 'disabled' || ! Access::operational(Tenant::findOrFail($this->tenantId))) {
+            $tenant = Tenant::findOrFail($this->tenantId);
+            if (! $c || in_array($c->status, ['disabled', 'disconnected'], true)
+                || ! Access::operational($tenant) || ! Providers::usable($tenant, $c->provider)) {
                 return;
             }
             try {
@@ -44,7 +47,7 @@ class PollPosConnection implements ShouldBeUnique, ShouldQueue
                 $c->update(['cursor' => $result['cursor']]);
                 $hub->succeeded($c);
             } catch (\Throwable $e) {
-                $hub->failed($c, $e->getMessage());
+                $hub->failed($c, $e);
             }
         });
     }

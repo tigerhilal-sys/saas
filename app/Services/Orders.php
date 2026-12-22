@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Tenant;
 use App\Support\Settings;
+use App\Support\Tenancy;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,7 +36,8 @@ final class Orders
             throw ValidationException::withMessages(['number' => 'انتهى الاشتراك. جدّده لاستقبال طلبات جديدة.']);
         }
         $limit = Access::plan($tenant)?->max_orders_month;
-        if ($limit && Order::where('created_at', '>=', now()->startOfMonth())->count() >= $limit) {
+        // حد الباقة على المنشأة كلها، لا على فرع المستخدم.
+        if ($limit && Tenancy::unscoped(fn () => Order::where('created_at', '>=', now()->startOfMonth())->count()) >= $limit) {
             throw ValidationException::withMessages(['number' => "بلغت حد الطلبات الشهري في باقتك ({$limit})."]);
         }
 

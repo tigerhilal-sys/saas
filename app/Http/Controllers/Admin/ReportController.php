@@ -7,6 +7,9 @@ use App\Models\Invoice;
 use App\Services\Billing;
 use App\Support\Audit;
 use App\Support\Settings;
+use App\Pos\Connector;
+use App\Pos\Hub;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -184,7 +187,29 @@ class ReportController
 
     public function pos()
     {
+        $rows = $this->db()->table('pos_providers')->get()->keyBy('provider');
+        $plans = $this->db()->table('plans')->orderBy('sort')->get(['name', 'features']);
+        $providers = [];
+        foreach (Hub::CONNECTORS as $key => $class) {
+            $row = $rows->get($key);
+            $saved = $row?->credentials ? array_keys(json_decode(Crypt::decryptString($row->credentials), true)) : [];
+            $providers[$key] = [
+                'class' => $class, 'available' => $class::AVAILABILITY === Connector::AVAILABILITY,
+                'enabled' => (bool) $row?->is_enabled, 'mode' => $row->mode ?? 'sandbox', 'saved' => $saved,
+                'plans' => $plans->filter(function ($p) use ($key) {
+                    $f = json_decode($p->features, true);
+
+                    return ! empty($f['pos']) && (! isset($f['pos_providers']) || in_array($key, $f['pos_providers'], true));
+                })->pluck('name')->implode('، '),
+            ];
+        }
+
         return view('admin.pos', [
+            'providers' => $providers,
+            // أحداث ورموز أخطاء فقط: لا نصوص ولا بيانات عملاء.
+            'errors_log' => $this->db()->table('pos_connection_logs as l')->join('tenants as t', 't.id', '=', 'l.tenant_id')
+                ->whereIn('l.event', ['error', 'auto_disabled', 'revoke_failed'])->orderByDesc('l.id')->limit(50)
+                ->get(['t.id as tenant_id', 't.name', 'l.provider', 'l.event', 'l.code', 'l.created_at']),
             'summary' => $this->db()->table('pos_connections')->selectRaw('provider, status, count(*) as n')->groupBy('provider', 'status')->orderBy('provider')->get(),
             'broken' => $this->db()->table('pos_connections as c')->join('tenants as t', 't.id', '=', 'c.tenant_id')
                 ->whereIn('c.status', ['error', 'disabled'])->orderByDesc('c.last_error_at')->limit(100)

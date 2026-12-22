@@ -11,6 +11,6 @@ abstract class PendingVendor extends Connector
 
     public function testConnection(PosConnection $c): string
     {
-        throw new \RuntimeException('التكامل غير متاح بعد.');
+        throw new PosError('التكامل غير متاح بعد.');
     }
 }

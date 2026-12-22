@@ -246,6 +246,100 @@ const shot = (page, name, full = false) => page.screenshot({ path: `${SHOTS}/${n
     await shot(p, 'invoice', true);
   });
 
+  await check('عزل الفروع على الخادم وإخراج الموظف المعطل (متصفحان منفصلان)', async () => {
+    const p = owner.page;
+    await p.goto(`${BASE}/app/branches`);
+    const first = (await p.locator('form[action*="/app/branches/"]').first().getAttribute('action')).split('/').pop();
+    const add = p.locator('form[action$="/app/branches"]');
+    await add.locator('[name=name]').fill('فرع الشمال');
+    await add.locator('[name=city]').fill('الرياض');
+    await add.getByRole('button', { name: 'إضافة' }).click();
+    await p.getByText('أضيف الفرع').waitFor();
+    const second = (await p.locator('form[action*="/app/branches/"]').nth(1).getAttribute('action')).split('/').pop();
+
+    await p.goto(`${BASE}/app/orders?branch=${second}`);
+    await p.fill('form[data-reset] [name=number]', '777');
+    await p.getByRole('button', { name: '＋ طلب جديد' }).click();
+    await p.locator('#last-order:not(.hidden)').waitFor();
+    const otherOrder = (await p.locator('#last-order').getAttribute('href')).split('/').pop();
+
+    const managerEmail = `mgr${stamp}@example.test`;
+    await p.goto(`${BASE}/app/staff`);
+    const form = p.locator('form[action$="/app/staff"]');
+    await form.locator('[name=name]').fill('مدير الفرع الأول');
+    await form.locator('[name=email]').fill(managerEmail);
+    await form.locator('[name=password]').fill('Secret123!');
+    await form.locator('[name=role]').selectOption('manager');
+    await form.locator('[name=branch_id]').selectOption(first);
+    await form.getByRole('button', { name: 'إضافة' }).click();
+    await p.getByText('أضيف الموظف').waitFor();
+
+    const manager = await ctx('manager', desktop);
+    const m = manager.page;
+    await m.goto(`${BASE}/login`);
+    await m.fill('[name=email]', managerEmail);
+    await m.fill('[name=password]', 'Secret123!');
+    await m.locator('form button.btn').first().click();
+    await m.waitForURL(/\/app/);
+
+    // طلبات مباشرة من جلسة المدير، خارج الواجهة.
+    const token = await m.locator('input[name=_token]').first().inputValue();
+    const call = (method, url, data) => manager.c.request.fetch(BASE + url, {
+      method, data, maxRedirects: 0, headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
+    }).then((r) => r.status());
+    for (const [method, url, data, expected] of [
+      ['GET', `/app/orders?branch=${second}`, undefined, 404],
+      ['GET', `/app/orders/board?branch=${second}`, undefined, 404],
+      ['GET', `/app/reports?branch=${second}`, undefined, 404],
+      ['GET', `/app/orders/${otherOrder}`, undefined, 404],
+      ['POST', `/app/orders/${otherOrder}/status`, { status: 'cancelled' }, 404],
+      ['POST', `/app/orders/${otherOrder}/call`, {}, 404],
+      ['POST', '/app/orders', { branch: second }, 404],
+      ['POST', `/app/branches/${second}`, { name: 'x', city: 'x' }, 404],
+      ['POST', '/app/staff', { name: 'n', email: `z${stamp}@example.test`, password: 'Secret123!', role: 'cashier', branch_id: second }, 422],
+      ['POST', '/app/staff', { name: 'n', email: `y${stamp}@example.test`, password: 'Secret123!', role: 'manager' }, 422],
+      ['GET', '/app/billing', undefined, 403],
+      ['GET', `/app/orders?branch=${first}`, undefined, 200],
+    ]) {
+      const got = await call(method, url, data);
+      assert(got === expected, `${method} ${url}: ${got} بدل ${expected}`);
+    }
+    await m.goto(`${BASE}/app/branches`);
+    assert(!(await m.content()).includes('فرع الشمال'), 'ظهر الفرع الثاني للمدير');
+    await noOverflow(m);
+    await shot(m, 'manager-branch', true);
+
+    await p.goto(`${BASE}/app/staff`);
+    const row = p.locator('tr', { hasText: managerEmail });
+    await row.locator('[name=is_active]').uncheck();
+    await row.getByRole('button', { name: 'حفظ' }).click();
+    await p.getByText('حُفظ.').waitFor();
+    assert((await call('GET', '/app/orders/board')) === 401, 'بقيت جلسة المدير بعد تعطيله');
+    await m.goto(`${BASE}/app/orders`);
+    assert(m.url().endsWith('/login'), `لم يخرج المدير: ${m.url()}`);
+    await manager.c.close();
+    pages.splice(pages.indexOf(m), 1);
+  });
+
+  await check('أنظمة الكاشير: المالك يربط، وإعدادات المنصة لا تكشف المفاتيح', async () => {
+    const p = owner.page;
+    await p.goto(`${BASE}/app/pos?provider=custom`);
+    const card = p.locator('.card', { has: p.locator('h3', { hasText: 'Custom POS API' }) }).last();
+    await card.getByRole('button', { name: 'إنشاء الاتصال' }).click();
+    await p.getByText('انسخه الآن').waitFor();
+    const key = (await p.locator('code.secret').first().innerText()).trim();
+    assert(await p.getByText('بانتظار اختبار ناجح').first().isVisible(), 'ادّعى الاتصال قبل أي طلب');
+    const ping = await owner.c.request.get(`${BASE}/api/v1/pos/ping`, { headers: { Authorization: `Bearer ${key}` } });
+    assert(ping.status() === 200, `ping ${ping.status()}`);
+    await p.reload();
+    assert((await p.content()).includes('أصبح متصلًا'), 'لم يُسجل الاتصال في السجل');
+    assert(!(await p.content()).includes(key), 'المفتاح ظاهر بعد المرة الأولى');
+    await shot(p, 'pos-owner', true);
+    await admin.page.goto(`${BASE}/admin/pos`);
+    assert(!(await admin.page.content()).includes(key), 'المفتاح ظاهر لمالك المنصة');
+    await shot(admin.page, 'pos-admin', true);
+  });
+
   await check('كل صفحات المنشأة على الهاتف بلا تمرير أفقي', async () => {
     const p = iphone.page;
     for (const path of ['/app', '/app/orders', '/app/kitchen', '/app/screens', '/app/branches', '/app/staff', '/app/pos', '/app/qr', '/app/identity', '/app/reports', '/app/ratings', '/app/billing', '/app/account']) {

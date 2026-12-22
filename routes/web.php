@@ -72,18 +72,27 @@ Route::prefix('/app')->name('app.')->middleware(['tenant', 'auth.session'])->gro
             Route::post('/staff', 'storeStaff');
             Route::post('/staff/{id}', 'updateStaff')->whereNumber('id')->name('staff.update');
             Route::get('/qr', 'qr')->name('qr');
-            Route::get('/identity', 'identity')->name('identity');
-            Route::post('/identity', 'saveIdentity');
+            // هوية المنشأة وإعداداتها تسري على كل الفروع: للمالك وحده.
+            Route::get('/identity', 'identity')->middleware('role:owner')->name('identity');
+            Route::post('/identity', 'saveIdentity')->middleware('role:owner');
             Route::get('/reports', 'reports')->name('reports');
             Route::get('/reports.csv', 'reportsCsv')->name('reports.csv');
             Route::get('/ratings', 'ratings')->name('ratings');
         });
+        // المدير يطّلع على حالة ربط فرعه؛ الربط والفصل والاختبار للمالك وحده.
         Route::middleware('operational')->controller(Tenant\PosController::class)->group(function () {
             Route::get('/pos', 'index')->name('pos');
-            Route::post('/pos', 'store');
-            Route::post('/pos/{id}/test', 'test')->whereNumber('id')->name('pos.test');
-            Route::post('/pos/{id}/toggle', 'toggle')->whereNumber('id')->name('pos.toggle');
-            Route::post('/pos/{id}/delete', 'destroy')->whereNumber('id')->name('pos.delete');
+            Route::middleware('role:owner')->group(function () {
+                Route::post('/pos', 'store');
+                Route::post('/pos/{id}/test', 'test')->whereNumber('id')->name('pos.test');
+                Route::post('/pos/{id}/toggle', 'toggle')->whereNumber('id')->name('pos.toggle');
+                Route::post('/pos/{id}/disconnect', 'disconnect')->whereNumber('id')->name('pos.disconnect');
+                Route::post('/pos/{id}/reconnect', 'reconnect')->whereNumber('id')->name('pos.reconnect');
+                Route::post('/pos/{id}/location', 'location')->whereNumber('id')->name('pos.location');
+                Route::post('/pos/{id}/delete', 'destroy')->whereNumber('id')->name('pos.delete');
+                Route::post('/pos/oauth/{provider}', 'oauthStart')->whereAlpha('provider')->name('pos.oauth');
+                Route::get('/pos/oauth/{provider}/callback', 'oauthCallback')->whereAlpha('provider')->name('pos.oauth.callback');
+            });
         });
     });
 
@@ -131,6 +140,7 @@ Route::prefix('/'.config('hader.admin_path'))->name('admin.')->group(function ()
             Route::post('/plans', 'savePlan');
             Route::post('/coupons', 'saveCoupon')->name('coupons');
             Route::post('/coupons/{id}/toggle', 'toggleCoupon')->whereNumber('id')->name('coupons.toggle');
+            Route::post('/pos/{provider}', 'saveProvider')->whereAlpha('provider')->name('pos.save');
             Route::get('/gateways', 'gateways')->name('gateways');
             Route::post('/gateways', 'addGateway');
             Route::post('/gateways/{id}', 'saveGateway')->whereNumber('id')->name('gateways.save');

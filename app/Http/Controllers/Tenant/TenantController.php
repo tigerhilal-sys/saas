@@ -14,20 +14,30 @@ abstract class TenantController
         return $request->attributes->get('tenant');
     }
 
-    /** الفروع التي يحق للمستخدم العمل عليها (الموظف المقيد بفرع لا يرى غيره). */
-    protected function branchesFor(Request $request): Collection
+    /**
+     * يقيد الاستعلام بفرع المستخدم. قاعدة البيانات تفرض القيد نفسه (RLS)،
+     * وهذا الشرط طبقة ثانية ظاهرة في الكود.
+     */
+    protected function scoped(Request $request, mixed $query, string $column = 'branch_id'): mixed
     {
-        $user = $request->user();
+        $scope = $request->user()->branchScope();
 
-        return Branch::where('is_active', true)->orderBy('id')
-            ->when($user->branch_id && ! $user->hasRole('owner', 'manager'), fn ($q) => $q->where('id', $user->branch_id))
-            ->get();
+        return $scope === null ? $query : $query->where($column, $scope);
     }
 
+    /** الفروع التي يحق للمستخدم العمل عليها. المالك وحده يرى الجميع بلا قيد. */
+    protected function branchesFor(Request $request): Collection
+    {
+        return $this->scoped($request, Branch::where('is_active', true)->orderBy('id'), 'id')->get();
+    }
+
+    /** فرع مطلوب خارج صلاحية المستخدم يُرفض، ولا يُستبدل بصمت. */
     protected function currentBranch(Request $request): Branch
     {
         $branches = $this->branchesFor($request);
-        $branch = $branches->firstWhere('id', (int) $request->input('branch')) ?? $branches->first();
+        $branch = $request->filled('branch')
+            ? $branches->firstWhere('id', (int) $request->input('branch'))
+            : $branches->first();
         abort_unless($branch !== null, 404, 'لا يوجد فرع متاح.');
 
         return $branch;
