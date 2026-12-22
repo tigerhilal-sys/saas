@@ -60,7 +60,7 @@ class BillingTest extends TestCase
         $this->assertSame(14835, $invoice->total);
         $tlv = base64_decode($invoice->qr);
         $this->assertStringContainsString('300000000000003', $tlv);
-        $this->assertStringContainsString('171.35', $tlv);
+        $this->assertStringContainsString('148.35', $tlv);
         $this->loginAs($t->owner)->get('/app/billing/invoices/'.$invoice->id)->assertOk()->assertSee('فاتورة ضريبية مبسطة');
     }
 
