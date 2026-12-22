@@ -17,7 +17,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', 'pgsql'),
 
     /*
     |--------------------------------------------------------------------------
@@ -84,17 +84,45 @@ return [
             ]) : [],
         ],
 
+        // ثلاثة اتصالات بثلاثة أدوار: التطبيق (خاضع لـ RLS)، المنصة (بلا بيانات تشغيلية)، المالك (المهاجرات فقط).
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
+            'database' => env('DB_DATABASE', 'hader_call'),
+            'username' => env('DB_USERNAME', 'hc_app'),
             'password' => env('DB_PASSWORD', ''),
-            'charset' => env('DB_CHARSET', 'utf8'),
+            'charset' => 'utf8',
+            'timezone' => env('APP_TIMEZONE', 'Asia/Riyadh'),
             'prefix' => '',
-            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
+        'platform' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'hader_call'),
+            'username' => env('DB_PLATFORM_USERNAME', 'hc_platform'),
+            'password' => env('DB_PLATFORM_PASSWORD', ''),
+            'charset' => 'utf8',
+            'timezone' => env('APP_TIMEZONE', 'Asia/Riyadh'),
+            'prefix' => '',
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
+        'owner' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'hader_call'),
+            'username' => env('DB_OWNER_USERNAME', 'hc_owner'),
+            'password' => env('DB_OWNER_PASSWORD', ''),
+            'charset' => 'utf8',
+            'timezone' => env('APP_TIMEZONE', 'Asia/Riyadh'),
+            'prefix' => '',
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
