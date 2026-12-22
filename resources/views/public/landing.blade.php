@@ -29,7 +29,7 @@
   <div class="lp-wrap lp-nav-row">
     <a class="lp-logo" href="{{ route('home') }}"><img src="/assets/icon-192.png" alt="" width="36" height="36">حاضر نداء</a>
     <nav class="lp-links" aria-label="أقسام الصفحة">
-      <a href="#how">كيف يعمل</a><a href="#screens">الشاشات</a><a href="#features">المزايا</a><a href="#pricing">الأسعار</a>
+      <a href="#how">كيف يعمل</a><a href="#try">جرّبها</a><a href="#screens">الشاشات</a><a href="#features">المزايا</a><a href="#pricing">الأسعار</a>
     </nav>
     <div class="lp-actions">
       <a class="lp-link" href="{{ route('login') }}">دخول</a>
@@ -47,7 +47,7 @@
       <p class="lp-lead">يمسح عميلك رمز QR، يتابع طلبه من جواله، ويُنادى لحظة الجاهزية. بلا أجهزة نداء تُشترى وتُشحن وتضيع، وبلا تطبيق يُحمَّل.</p>
       <div class="lp-cta">
         <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ route('register') }}">ابدأ مجانًا {{ $trialDays }} يومًا</a>
-        <a class="lp-btn lp-btn-glass lp-btn-lg" href="#how">شاهد كيف يعمل</a>
+        <a class="lp-btn lp-btn-glass lp-btn-lg" href="#try">جرّبها الآن</a>
       </div>
       <ul class="lp-ticks">
         <li>{{ $icon('check') }} بلا بطاقة دفع</li>
@@ -117,6 +117,30 @@
   </div>
 </section>
 
+<section class="lp-section lp-soft" id="try">
+  <div class="lp-wrap">
+    <header class="lp-head"><span class="lp-kicker">تجربة تفاعلية</span><h2>أنت الكاشير. جرّب أن تنادي</h2><p>اضغط الزر وراقب ما يراه عميلك. محاكاة داخل الصفحة، ولا يُرسل أي شيء.</p></header>
+    <div class="lp-demo" data-state="received">
+      <div class="lp-pos">
+        <div class="lp-pos-top"><span></span><span></span><span></span><b>لوحة الموظف</b></div>
+        <div class="lp-pos-order"><small>طلب رقم</small><strong>27</strong><p>2 × قهوة · 1 × كرواسون</p></div>
+        <ol class="lp-track"><li>مستلم</li><li>قيد التجهيز</li><li>تم النداء</li><li>تم التسليم</li></ol>
+        <button type="button" class="lp-btn lp-btn-primary lp-demo-next" disabled>ابدأ التجهيز</button>
+        <label class="lp-sound"><input type="checkbox" class="lp-demo-sound" checked> صوت التنبيه</label>
+      </div>
+      <div class="lp-link-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="lp-cust" aria-live="polite">
+        <div class="lp-phone-head"><b>مقهى المثال</b><small>صفحة العميل</small></div>
+        <p class="lp-phone-label">رقم طلبك</p>
+        <div class="lp-phone-num">27</div>
+        <p class="lp-cust-status">استلمنا طلبك</p>
+        <div class="lp-cust-stars" aria-hidden="true">★★★★★</div>
+      </div>
+    </div>
+    <noscript><p class="lp-note">فعّل JavaScript لتشغيل التجربة.</p></noscript>
+  </div>
+</section>
+
 <section class="lp-section lp-dark" id="screens">
   <div class="lp-wrap">
     <header class="lp-head"><span class="lp-kicker">الشاشات</span><h2>شاشة للصالة، وشاشة للمطبخ</h2><p>تعمل من متصفح التلفاز الذكي أو التابلت. لا أجهزة خاصة.</p></header>
@@ -154,7 +178,49 @@
   </div>
 </section>
 
+<section class="lp-section">
+  <div class="lp-wrap lp-split">
+    <div>
+      <span class="lp-kicker">لوحة الأرقام</span>
+      <h2>اعرف متى يزدحم فرعك</h2>
+      <p>عدد الطلبات والنداءات، ومتوسط زمن التجهيز والاستلام، وتقييمات العملاء، لكل فرع ولأي فترة، مع تصدير CSV.</p>
+    </div>
+    <figure class="lp-dash">
+      <div class="lp-stats"><div><small>طلبات اليوم</small><b>84</b></div><div><small>متوسط التجهيز</small><b>6.5 <em>د</em></b></div><div><small>التقييم</small><b>4.7 <em>★</em></b></div></div>
+      <svg class="lp-bars" viewBox="0 0 320 130" role="img" aria-label="مثال: عدد الطلبات على ساعات اليوم">
+        @foreach ([28, 45, 38, 62, 96, 74, 52, 41, 58, 88, 70, 36] as $i => $h)
+          <rect x="{{ 8 + $i * 26 }}" y="{{ 112 - $h }}" width="16" height="{{ $h }}" rx="5" @class(['peak' => $h > 80])/>
+        @endforeach
+        <line x1="0" y1="113" x2="320" y2="113"/>
+        <text x="16" y="127">8ص</text><text x="120" y="127">12م</text><text x="224" y="127">4م</text><text x="302" y="127">7م</text>
+      </svg>
+      <figcaption>أرقام توضيحية</figcaption>
+    </figure>
+  </div>
+</section>
+
 <section class="lp-section lp-soft">
+  <div class="lp-wrap lp-split">
+    <div class="lp-hub" role="img" aria-label="طرق وصول الطلب إلى حاضر نداء">
+      <svg viewBox="0 0 400 300" aria-hidden="true">
+        <path d="M70 55 C150 55 140 150 200 150M330 55 C250 55 260 150 200 150M70 245 C150 245 140 150 200 150M330 245 C250 245 260 150 200 150"/>
+      </svg>
+      <span class="n1"><b>API</b>أي كاشير يدعمه</span>
+      <span class="n2"><b>Webhook</b>موقّع وآمن</span>
+      <span class="n3"><b>Odoo</b>موصل مباشر</span>
+      <span class="n4"><b>يدويًا</b>بضغطة واحدة</span>
+      <span class="core"><img src="/assets/icon-192.png" alt="" width="64" height="64">حاضر نداء</span>
+    </div>
+    <div>
+      <span class="lp-kicker">ربط الكاشير</span>
+      <h2>الطلب يصل من حيث تبيع</h2>
+      <p>اربط نظامك بواجهة API أو Webhook، أو استخدم موصل Odoo. ومن لا يملك كاشيرًا مرتبطًا يضيف الطلب يدويًا في ثوانٍ.</p>
+      <p class="lp-small">تكاملات مزودين آخرين تحتاج اعتمادهم، ولا نعلنها قبل تفعيلها.</p>
+    </div>
+  </div>
+</section>
+
+<section class="lp-section">
   <div class="lp-wrap">
     <header class="lp-head"><span class="lp-kicker">المقارنة</span><h2>لماذا تترك أجهزة النداء؟</h2></header>
     <div class="lp-compare">
@@ -171,7 +237,7 @@
   </div>
 </section>
 
-<section class="lp-section" id="pricing">
+<section class="lp-section lp-soft" id="pricing">
   <div class="lp-wrap">
     <header class="lp-head"><span class="lp-kicker">الأسعار</span><h2>باقة تناسب حجمك</h2><p>ابدأ بتجربة مجانية {{ $trialDays }} يومًا، ثم اختر.</p></header>
     @if ($plans->isEmpty())
@@ -208,7 +274,7 @@
   </div>
 </section>
 
-<section class="lp-section lp-soft">
+<section class="lp-section">
   <div class="lp-wrap lp-faq">
     <header class="lp-head"><span class="lp-kicker">أسئلة شائعة</span><h2>قبل أن تبدأ</h2></header>
     <div>
@@ -235,4 +301,5 @@
     <span class="lp-actions"><a href="{{ route('terms') }}">الشروط</a><a href="{{ route('privacy') }}">الخصوصية</a></span>
   </div>
 </footer>
+<script src="/assets/landing.js" defer></script>
 @endsection
