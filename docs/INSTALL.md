@@ -25,6 +25,14 @@ php artisan schedule:work                # في طرفية ثالثة
 ## تثبيت على خادم
 > لا يُنفَّذ على الإنتاج دون موافقة مالك المشروع. ثبّت على خادم تجريبي أولًا.
 
+### بأمر واحد (خادم Ubuntu 24.04 مخصص)
+وجّه سجل DNS للنطاق إلى الخادم وافتح المنفذين 80 و443، ثم:
+```bash
+curl -fsSL https://raw.githubusercontent.com/tigerhilal-sys/saas/main/deploy/install.sh | sudo bash -s -- nd.example.com you@example.com
+```
+ينفذ السكربت الخطوات 1–9 أدناه ويطبع ما بقي. إعادة تشغيله آمنة ولا تغيّر المفاتيح ولا البيانات.
+
+### يدويًا
 1. انسخ المشروع إلى `/var/www/hader-call` ثم `composer install --no-dev --optimize-autoloader`.
 2. أنشئ `.env` من `.env.example` واملأه، ثم `php artisan key:generate`. **احفظ `APP_KEY` خارج الخادم.**
 3. أنشئ الأدوار والقاعدة بـ `database/setup/roles.sql` بكلمات مرور قوية مختلفة.
