@@ -39,7 +39,7 @@ class BillingTest extends TestCase
         $this->get('/')->assertSee('تُعلن الأسعار قريبًا');
         Settings::set('pricing_published', true);
         $this->loginAs($t->owner)->get('/app/billing')->assertSee('129.00');
-        $this->get('/')->assertSee('59.00');
+        $this->get('/')->assertSee('<b>59</b>', false);
     }
 
     public function test_05_successful_payment_activates_after_server_verification_and_issues_tax_invoice(): void
