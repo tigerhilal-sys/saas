@@ -4,7 +4,7 @@
 <h1>إعدادات الهوية</h1>
 <form class="card" method="post" action="{{ route('app.identity') }}" enctype="multipart/form-data">@csrf
   <x-field name="trade_name" label="الاسم التجاري" :value="$tenant->trade_name" required />
-  <x-field name="brand_color" label="لون الهوية" type="color" :value="$tenant->setting('brand_color', '#0E2A52')" />
+  <x-field name="brand_color" label="لون الهوية" type="color" :value="$tenant->setting('brand_color', '#4A2F1F')" />
   <x-field name="welcome" label="رسالة ترحيب للعميل" :value="$tenant->setting('welcome')" maxlength="140" />
   <div class="field"><label>الشعار (PNG/JPG/WebP، حتى 200KB)<input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
     @if ($tenant->setting('logo'))<img class="qr" src="{{ $tenant->setting('logo') }}" alt="الشعار الحالي"><label class="check"><input type="checkbox" name="remove_logo" value="1"> حذف الشعار</label>@endif</div>

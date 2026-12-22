@@ -1,6 +1,6 @@
 @extends('layouts.base')
 @section('title', $tenant->trade_name)
-@push('head')<link rel="stylesheet" href="{{ route('brand', ltrim($tenant->setting('brand_color', '#0E2A52'), '#')) }}">@endpush
+@push('head')<link rel="stylesheet" href="{{ route('brand', ltrim($tenant->setting('brand_color', '#4A2F1F'), '#')) }}">@endpush
 @section('root')
 <main class="phone">
   <div class="brandbar">@if ($tenant->setting('logo'))<img src="{{ $tenant->setting('logo') }}" alt=""><br>@endif<b>{{ $tenant->trade_name }}</b><div class="small">{{ $branch->name }}</div></div>

@@ -83,7 +83,7 @@ class PublicController
         return response()->json([
             'name' => "طلب {$order->number} — {$tenant->trade_name}", 'short_name' => "طلب {$order->number}",
             'start_url' => route('track', $token, false), 'scope' => '/', 'display' => 'standalone', 'lang' => 'ar', 'dir' => 'rtl',
-            'background_color' => '#ffffff', 'theme_color' => $tenant->setting('brand_color', '#0E2A52'),
+            'background_color' => '#ffffff', 'theme_color' => $tenant->setting('brand_color', '#4A2F1F'),
             'icons' => [['src' => '/assets/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png']],
         ])->header('Content-Type', 'application/manifest+json');
     }

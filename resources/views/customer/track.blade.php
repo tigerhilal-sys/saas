@@ -1,6 +1,6 @@
 @extends('layouts.base')
 @section('title', 'طلب '.$order->number)
-@push('head')<link rel="stylesheet" href="{{ route('brand', ltrim($tenant->setting('brand_color', '#0E2A52'), '#')) }}"><link rel="manifest" href="{{ route('track.manifest', $token) }}"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/assets/icon-192.png">@endpush
+@push('head')<link rel="stylesheet" href="{{ route('brand', ltrim($tenant->setting('brand_color', '#4A2F1F'), '#')) }}"><link rel="manifest" href="{{ route('track.manifest', $token) }}"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="/assets/icon-192.png">@endpush
 @section('root')
 <main class="phone" data-track="{{ route('track.status', $token) }}" data-push="{{ route('track.push', $token) }}" data-vapid="{{ $vapid }}" data-calls="{{ $order->call_count }}">
   <div class="brandbar">@if ($tenant->setting('logo'))<img src="{{ $tenant->setting('logo') }}" alt=""><br>@endif<b>{{ $tenant->trade_name }}</b><div class="small">{{ $branch->name }}</div></div>

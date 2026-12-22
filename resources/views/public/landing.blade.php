@@ -1,9 +1,9 @@
 @extends('layouts.base')
-@section('title', 'نداء العملاء ومتابعة الطلبات للمطاعم والكافيهات')
+@section('title', 'نداء العملاء ومتابعة الطلبات للمقاهي والمطاعم')
 @section('body', 'lp')
 @push('head')
 <meta name="description" content="حاضر نداء: يتابع عميلك طلبه من جواله ويُنادى عند الجاهزية، بلا أجهزة نداء ولا تطبيق. تجربة مجانية {{ $trialDays }} يومًا.">
-<meta name="theme-color" content="#08152B">
+<meta name="theme-color" content="#FBF3E7">
 <link rel="stylesheet" href="/assets/landing.css">
 @endpush
 @php
@@ -40,14 +40,18 @@
 
 <main>
 <section class="lp-hero">
+  <svg class="lp-bean b1" viewBox="0 0 30 40" aria-hidden="true"><ellipse cx="15" cy="20" rx="14" ry="19"/><path d="M18 4C6 15 24 25 12 36"/></svg>
+  <svg class="lp-bean b2" viewBox="0 0 30 40" aria-hidden="true"><ellipse cx="15" cy="20" rx="14" ry="19"/><path d="M18 4C6 15 24 25 12 36"/></svg>
+  <svg class="lp-bean b3" viewBox="0 0 30 40" aria-hidden="true"><ellipse cx="15" cy="20" rx="14" ry="19"/><path d="M18 4C6 15 24 25 12 36"/></svg>
+  <svg class="lp-bean b4" viewBox="0 0 30 40" aria-hidden="true"><ellipse cx="15" cy="20" rx="14" ry="19"/><path d="M18 4C6 15 24 25 12 36"/></svg>
   <div class="lp-wrap lp-hero-grid">
     <div class="lp-hero-text">
-      <span class="lp-eyebrow"><i></i> للمطاعم والمقاهي · من منظومة حاضر</span>
-      <h1>طلبه جاهز؟<br><em>جوّاله يناديه.</em></h1>
+      <span class="lp-eyebrow"><i></i> للمقاهي والمطاعم · من منظومة حاضر</span>
+      <h1>قهوته جاهزة؟<br><em>جوّاله يناديه.</em></h1>
       <p class="lp-lead">يمسح عميلك رمز QR، يتابع طلبه من جواله، ويُنادى لحظة الجاهزية. بلا أجهزة نداء تُشترى وتُشحن وتضيع، وبلا تطبيق يُحمَّل.</p>
       <div class="lp-cta">
         <a class="lp-btn lp-btn-primary lp-btn-lg" href="{{ route('register') }}">ابدأ مجانًا {{ $trialDays }} يومًا</a>
-        <a class="lp-btn lp-btn-glass lp-btn-lg" href="#try">جرّبها الآن</a>
+        <a class="lp-btn lp-btn-soft lp-btn-lg" href="#try">جرّبها الآن</a>
       </div>
       <ul class="lp-ticks">
         <li>{{ $icon('check') }} بلا بطاقة دفع</li>
@@ -75,6 +79,13 @@
         <span><b>طلبك رقم 27 جاهز</b><small>مقهى المثال · الآن</small></span>
       </div>
       <div class="lp-float lp-mini-screen"><small>شاشة النداء</small><div><b>27</b><span>24</span><span>23</span></div></div>
+      <svg class="lp-cup" viewBox="0 0 140 204" aria-hidden="true">
+        <path class="lp-steam" d="M52 42c-10-10 10-16 0-30"/><path class="lp-steam s2" d="M72 40c-10-10 10-18 0-34"/><path class="lp-steam s3" d="M92 42c-10-10 10-16 0-30"/>
+        <rect class="lid" x="30" y="50" width="80" height="16" rx="7"/><rect class="lid" x="19" y="63" width="102" height="15" rx="7"/>
+        <path class="body" d="M26 78h88l-10 113q-1 9-10 9H46q-9 0-10-9z"/>
+        <path class="sleeve" d="M29 108h82l-5 56H34z"/>
+        <circle class="label" cx="70" cy="136" r="21"/><text x="70" y="145">27</text>
+      </svg>
       <p class="lp-caption">مثال توضيحي</p>
     </div>
   </div>
@@ -94,7 +105,7 @@
     <ol class="lp-flow">
       <li>
         <div class="lp-visual">
-          <div class="lp-ticket"><small>طلب جديد</small><b>27</b><span>2 × قهوة · 1 × كرواسون</span></div>
+          <div class="lp-ticket"><small>طلب جديد</small><b>27</b><span>1 × لاتيه · 1 × كرواسون</span></div>
         </div>
         <h3><i>1</i> يدخل الطلب</h3>
         <p>من الكاشير تلقائيًا عبر الربط، أو بضغطة واحدة من لوحة الموظف.</p>
@@ -123,7 +134,7 @@
     <div class="lp-demo" data-state="received">
       <div class="lp-pos">
         <div class="lp-pos-top"><span></span><span></span><span></span><b>لوحة الموظف</b></div>
-        <div class="lp-pos-order"><small>طلب رقم</small><strong>27</strong><p>2 × قهوة · 1 × كرواسون</p></div>
+        <div class="lp-pos-order"><small>طلب رقم</small><strong>27</strong><p>1 × لاتيه · 1 × كرواسون</p></div>
         <ol class="lp-track"><li>مستلم</li><li>قيد التجهيز</li><li>تم النداء</li><li>تم التسليم</li></ol>
         <button type="button" class="lp-btn lp-btn-primary lp-demo-next" disabled>ابدأ التجهيز</button>
         <label class="lp-sound"><input type="checkbox" class="lp-demo-sound" checked> صوت التنبيه</label>
@@ -143,7 +154,7 @@
 
 <section class="lp-section lp-dark" id="screens">
   <div class="lp-wrap">
-    <header class="lp-head"><span class="lp-kicker">الشاشات</span><h2>شاشة للصالة، وشاشة للمطبخ</h2><p>تعمل من متصفح التلفاز الذكي أو التابلت. لا أجهزة خاصة.</p></header>
+    <header class="lp-head"><span class="lp-kicker">الشاشات</span><h2>شاشة للصالة، وشاشة للبار</h2><p>تعمل من متصفح التلفاز الذكي أو التابلت. لا أجهزة خاصة.</p></header>
     <div class="lp-screens">
       <figure class="lp-tv">
         <div class="lp-tv-body">
@@ -154,8 +165,8 @@
       </figure>
       <figure class="lp-tablet">
         <div class="lp-tablet-body">
-          <div class="lp-col"><h4>مستلم</h4><article><b>30</b><small>1 × لاتيه</small><span>بدء التجهيز</span></article><article><b>31</b><small>2 × شاي</small><span>بدء التجهيز</span></article></div>
-          <div class="lp-col"><h4>قيد التجهيز</h4><article><b>28</b><small>1 × برجر · 1 × بطاطس</small><span class="ok">جاهز</span></article></div>
+          <div class="lp-col"><h4>مستلم</h4><article><b>30</b><small>1 × سبانيش لاتيه</small><span>بدء التجهيز</span></article><article><b>31</b><small>2 × فلات وايت</small><span>بدء التجهيز</span></article></div>
+          <div class="lp-col"><h4>قيد التجهيز</h4><article><b>28</b><small>1 × V60 · 1 × تشيز كيك</small><span class="ok">جاهز</span></article></div>
         </div>
         <figcaption><b>شاشة التجهيز</b> الطلبات بترتيب وصولها، وتحديثها بلمسة.</figcaption>
       </figure>
@@ -170,7 +181,7 @@
     <div class="lp-bento">
       <article class="wide hi"><span class="lp-ico">{{ $icon('bell') }}</span><h3>متابعة مباشرة من الجوال</h3><p>صفحة خفيفة بشعار منشأتك ولونها، تعرض حالة الطلب أولًا بأول، مع إشعار المتصفح لمن يفعّله وتقييم بعد الاستلام.</p></article>
       <article><span class="lp-ico">{{ $icon('screen') }}</span><h3>شاشة نداء</h3><p>أرقام الطلبات الجاهزة فقط، دون أي بيانات للعميل.</p></article>
-      <article><span class="lp-ico">{{ $icon('kitchen') }}</span><h3>شاشة تجهيز</h3><p>المطبخ يرى ما ينتظره ويحدّثه بلمسة.</p></article>
+      <article><span class="lp-ico">{{ $icon('kitchen') }}</span><h3>شاشة تجهيز</h3><p>البار أو المطبخ يرى ما ينتظره ويحدّثه بلمسة.</p></article>
       <article><span class="lp-ico">{{ $icon('plug') }}</span><h3>ربط الكاشير</h3><p>واجهة API، وWebhook موقّع، وموصل Odoo.</p></article>
       <article><span class="lp-ico">{{ $icon('branch') }}</span><h3>فروع وصلاحيات</h3><p>لكل فرع رمزه وشاشته، ولكل موظف صلاحيته.</p></article>
       <article class="wide"><span class="lp-ico">{{ $icon('chart') }}</span><h3>تقارير تكشف الزحام</h3><p>متوسط زمن التجهيز والاستلام، وعدد الطلبات يوميًا، وتقييمات العملاء، مع تصدير CSV.</p></article>
@@ -182,7 +193,7 @@
   <div class="lp-wrap lp-split">
     <div>
       <span class="lp-kicker">لوحة الأرقام</span>
-      <h2>اعرف متى يزدحم فرعك</h2>
+      <h2>اعرف ساعة الذروة في مقهاك</h2>
       <p>عدد الطلبات والنداءات، ومتوسط زمن التجهيز والاستلام، وتقييمات العملاء، لكل فرع ولأي فترة، مع تصدير CSV.</p>
     </div>
     <figure class="lp-dash">
@@ -288,7 +299,7 @@
 
 <section class="lp-final">
   <div class="lp-wrap">
-    <h2>جرّبه في فرعك هذا الأسبوع</h2>
+    <h2>جرّبه في مقهاك هذا الأسبوع</h2>
     <p>سجّل منشأتك، اطبع رمز QR، ونادِ أول عميل.</p>
     <a class="lp-btn lp-btn-white lp-btn-lg" href="{{ route('register') }}">ابدأ مجانًا {{ $trialDays }} يومًا</a>
   </div>

@@ -35,7 +35,7 @@ final class Registration
                 'id' => $id, 'name' => $d['name'], 'trade_name' => $d['trade_name'],
                 'activity_type' => $d['activity_type'], 'contact_email' => $email, 'contact_phone' => $phone,
                 'status' => 'pending', 'terms_accepted_at' => now(),
-                'settings' => ['numbering' => 'daily', 'sms_enabled' => false, 'number_lookup' => true, 'brand_color' => '#0E2A52', 'city' => $d['city']],
+                'settings' => ['numbering' => 'daily', 'sms_enabled' => false, 'number_lookup' => true, 'brand_color' => '#4A2F1F', 'city' => $d['city']],
             ]);
             Branch::create([
                 'tenant_id' => $id, 'name' => $d['branch_name'], 'city' => $d['city'],
