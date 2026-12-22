@@ -16,13 +16,13 @@ class PlatformAuth
         $admin = $guard->user();
         $seen = (int) $request->session()->get('admin_seen', 0);
         if (! $admin || ! $admin->is_active || $request->session()->get('admin_2fa') !== $admin->id
-            || time() - $seen > self::IDLE_MINUTES * 60) {
+            || now()->getTimestamp() - $seen > self::IDLE_MINUTES * 60) {
             $guard->logout();
             $request->session()->forget(['admin_2fa', 'admin_seen']);
 
             return redirect()->route('admin.login');
         }
-        $request->session()->put('admin_seen', time());
+        $request->session()->put('admin_seen', now()->getTimestamp());
 
         return $next($request);
     }

@@ -35,7 +35,7 @@ class AuthController
             throw ValidationException::withMessages(['email' => 'بيانات الدخول غير صحيحة.']);
         }
         $request->session()->regenerate();
-        $request->session()->put('admin_pending', ['id' => $admin->id, 'at' => time()]);
+        $request->session()->put('admin_pending', ['id' => $admin->id, 'at' => now()->getTimestamp()]);
 
         return redirect()->route('admin.2fa');
     }
@@ -51,7 +51,7 @@ class AuthController
     {
         $p = $request->session()->get('admin_pending');
 
-        return $p && time() - $p['at'] < 600 ? PlatformAdmin::where('is_active', true)->find($p['id']) : null;
+        return $p && now()->getTimestamp() - $p['at'] < 600 ? PlatformAdmin::where('is_active', true)->find($p['id']) : null;
     }
 
     public function twoFactorForm(Request $request)
@@ -89,7 +89,7 @@ class AuthController
         Auth::guard('platform')->login($admin);
         $request->session()->regenerate();
         $request->session()->forget('admin_pending');
-        $request->session()->put(['admin_2fa' => $admin->id, 'admin_seen' => time()]);
+        $request->session()->put(['admin_2fa' => $admin->id, 'admin_seen' => now()->getTimestamp()]);
         Audit::log('admin.login');
 
         return redirect()->route('admin.dashboard');

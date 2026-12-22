@@ -48,7 +48,7 @@ final class Registration
             $this->sendCode($user);
             Audit::log('tenant.registered', [], $id);
 
-            return [$tenant, $user];
+            return [$tenant, $user->refresh()];
         }));
     }
 
