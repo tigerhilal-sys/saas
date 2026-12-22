@@ -25,6 +25,12 @@ php artisan schedule:work                # في طرفية ثالثة
 ## تثبيت على خادم
 > لا يُنفَّذ على الإنتاج دون موافقة مالك المشروع. ثبّت على خادم تجريبي أولًا.
 
+### إنشاء الخادم في Oracle Cloud (من Cloud Shell)
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/tigerhilal-sys/saas/main/deploy/oracle-create.sh) nd.example.com
+```
+ينشئ شبكة وخادمًا ضمن المجاني الدائم، ثم يثبّت الخادم النظام بنفسه بعد توجيه النطاق إليه.
+
 ### بأمر واحد (خادم Ubuntu 24.04 مخصص)
 وجّه سجل DNS للنطاق إلى الخادم وافتح المنفذين 80 و443، ثم:
 ```bash

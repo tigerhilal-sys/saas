@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# ينشئ خادم «حاضر نداء» في Oracle Cloud ضمن الموارد المجانية الدائمة، من Cloud Shell:
+#
+#   bash <(curl -fsSL https://raw.githubusercontent.com/tigerhilal-sys/saas/main/deploy/oracle-create.sh) nd.example.com
+#
+# ينشئ شبكة جديدة (المنافذ 22 و80 و443) وخادم Ubuntu 24.04 ‏ARM، ويجعل الخادم يثبّت النظام
+# بنفسه حين يشير النطاق إليه. لا يعدّل ولا يحذف أي شيء موجود، وإعادة تشغيله آمنة.
+
+NAME=hader-nd
+
+main() {
+    set -euo pipefail
+    local domain="${1:-}"
+    [[ "$domain" =~ ^([a-z0-9-]+\.)+[a-z]{2,}$ ]] || die "اكتب النطاق بعد الأمر، مثل: nd.example.com"
+    command -v oci >/dev/null || die "شغّل هذا الأمر في Cloud Shell داخل موقع Oracle."
+    C="${OCI_TENANCY:?شغّل هذا الأمر في Cloud Shell داخل موقع Oracle.}"
+
+    local id
+    id="$(find_one compute instance list --display-name "$NAME" \
+        --query "data[?\"lifecycle-state\"!='TERMINATED' && \"lifecycle-state\"!='TERMINATING'] | [0].id")"
+    if [ -n "$id" ]; then
+        echo "الخادم $NAME موجود من قبل، فلن أنشئ غيره."
+        finish "$id" "$domain"
+        return
+    fi
+
+    cat <<MSG
+سيُنشأ في حسابك (المنطقة: ${OCI_REGION:-الحالية}):
+  - شبكة جديدة $NAME-vcn، مفتوح فيها: 22 (الدخول) و80 و443 (الموقع)
+  - خادم $NAME: Ubuntu 24.04، ‏VM.Standard.A1.Flex، معالجان و12 جيجا (ضمن المجاني الدائم)
+  - وسيُنشر عليه «حاضر نداء» على $domain تلقائيًا بعد توجيه النطاق إليه
+MSG
+    local answer
+    read -r -p "اكتب yes للمتابعة: " answer
+    [ "$answer" = yes ] || die "أُلغي. لم يُنشأ شيء."
+
+    step "الشبكة"
+    local vcn igw rt sl subnet
+    vcn="$(find_one network vcn list --display-name "$NAME-vcn" --query 'data[0].id')"
+    [ -n "$vcn" ] || vcn="$(create network vcn create --display-name "$NAME-vcn" --cidr-blocks '["10.20.0.0/16"]' --dns-label hadernd)"
+
+    igw="$(find_one network internet-gateway list --vcn-id "$vcn" --query 'data[0].id')"
+    [ -n "$igw" ] || igw="$(create network internet-gateway create --vcn-id "$vcn" --display-name "$NAME-igw" --is-enabled true)"
+
+    # القواعد تُضبط على الشبكة التي أنشأها هذا السكربت فقط.
+    rt="$(oci network vcn get --vcn-id "$vcn" --query 'data."default-route-table-id"' --raw-output)"
+    sl="$(oci network vcn get --vcn-id "$vcn" --query 'data."default-security-list-id"' --raw-output)"
+    oci network route-table update --rt-id "$rt" --force \
+        --route-rules "[{\"destination\":\"0.0.0.0/0\",\"destinationType\":\"CIDR_BLOCK\",\"networkEntityId\":\"$igw\"}]" >/dev/null
+    oci network security-list update --security-list-id "$sl" --force \
+        --ingress-security-rules "[$(tcp 22),$(tcp 80),$(tcp 443)]" \
+        --egress-security-rules '[{"destination":"0.0.0.0/0","protocol":"all"}]' >/dev/null
+
+    subnet="$(find_one network subnet list --vcn-id "$vcn" --query 'data[0].id')"
+    [ -n "$subnet" ] || subnet="$(create network subnet create --vcn-id "$vcn" --display-name "$NAME-subnet" --cidr-block 10.20.1.0/24 --dns-label web)"
+
+    step "الخادم"
+    local ad image
+    ad="$(oci iam availability-domain list --compartment-id "$C" --query 'data[0].name' --raw-output)"
+    image="$(find_one compute image list --operating-system "Canonical Ubuntu" --operating-system-version 24.04 \
+        --shape VM.Standard.A1.Flex --sort-by TIMECREATED --sort-order DESC \
+        --query "data[?!contains(\"display-name\", 'Minimal')] | [0].id")"
+    [ -n "$image" ] || die "لم أجد صورة Ubuntu 24.04 لهذا النوع."
+
+    mkdir -p ~/.ssh
+    [ -f ~/.ssh/nd ] || ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/nd
+
+    BOOT="$(mktemp)"
+    trap 'rm -f "$BOOT"' EXIT
+    boot_script "$domain" >"$BOOT"
+
+    local size out
+    for size in '2 12' '1 6'; do
+        read -r ocpu gb <<<"$size"
+        echo "محاولة: $ocpu معالج و$gb جيجا..."
+        if out="$(oci compute instance launch --compartment-id "$C" --availability-domain "$ad" \
+            --display-name "$NAME" --shape VM.Standard.A1.Flex --shape-config "{\"ocpus\":$ocpu,\"memoryInGBs\":$gb}" \
+            --image-id "$image" --subnet-id "$subnet" --assign-public-ip true \
+            --ssh-authorized-keys-file ~/.ssh/nd.pub --user-data-file "$BOOT" \
+            --wait-for-state RUNNING --query 'data.id' --raw-output 2>&1)"; then
+            id="$(grep -o 'ocid1\.instance\.[^"[:space:]]*' <<<"$out" | tail -1)"
+            break
+        fi
+        grep -qiE 'out of (host )?capacity|OutOfCapacity|OutOfHostCapacity' <<<"$out" || { echo "$out" >&2; die "تعذر إنشاء الخادم. أرسل صورة الرسالة."; }
+    done
+    [ -n "$id" ] || die "السعة المجانية ممتلئة الآن في هذه المنطقة. أعد الأمر نفسه بعد ساعات."
+    finish "$id" "$domain"
+}
+
+die() { echo "خطأ: $*" >&2; exit 1; }
+step() { echo; echo "==> $*"; }
+tcp() { echo "{\"source\":\"0.0.0.0/0\",\"protocol\":\"6\",\"tcpOptions\":{\"destinationPortRange\":{\"min\":$1,\"max\":$1}}}"; }
+
+# يطبع المعرّف أو لا شيء.
+find_one() {
+    local v
+    v="$(oci "$@" --compartment-id "$C" --raw-output)"
+    [ "$v" = null ] || [ "$v" = None ] || printf '%s' "$v"
+}
+create() {
+    oci "$@" --compartment-id "$C" --wait-for-state AVAILABLE --query 'data.id' --raw-output
+}
+
+# يعمل على الخادم عند أول إقلاع: ينتظر توجيه النطاق ثم يشغّل المثبّت، ويعيد المحاولة عند الفشل.
+boot_script() {
+    cat <<BOOT
+#!/bin/bash
+exec >>/var/log/hader-install.log 2>&1
+domain=$1
+until ip=\$(curl -4 -fsS --max-time 10 https://api.ipify.org) && getent ahostsv4 "\$domain" | awk '{print \$1}' | grep -qxF "\$ip"; do
+    echo "\$(date -Is) بانتظار توجيه \$domain إلى \$ip"
+    sleep 60
+done
+until curl -fsSL https://raw.githubusercontent.com/tigerhilal-sys/saas/main/deploy/install.sh | bash -s -- "\$domain"; do
+    echo "\$(date -Is) لم يكتمل، إعادة المحاولة بعد 15 دقيقة"
+    sleep 900
+done
+BOOT
+}
+
+finish() {
+    local ip
+    ip="$(oci compute instance list-vnics --instance-id "$1" --query 'data[0]."public-ip"' --raw-output)"
+    cat <<MSG
+
+✅ الخادم جاهز. عنوانه: $ip
+
+بقي عليك خطوة واحدة: في إعدادات نطاقك أضف سجلًا:
+    النوع A   |   الاسم ${2%%.*}   |   القيمة $ip
+
+بعدها بنحو 10 دقائق يفتح https://$2
+لمتابعة التثبيت:
+    ssh -i ~/.ssh/nd ubuntu@$ip 'tail -f /var/log/hader-install.log'
+MSG
+}
+
+main "$@"
