@@ -39,7 +39,7 @@ class Push
             'subject' => config('hader.vapid.subject'),
             'publicKey' => config('hader.vapid.public'),
             'privateKey' => config('hader.vapid.private'),
-        ]], ['TTL' => 900, 'urgency' => 'high'], 15);
+        ]], ['TTL' => 900, 'urgency' => 'high'], new \GuzzleHttp\Client(['timeout' => 15]));
 
         $sent = 0;
         $expired = [];

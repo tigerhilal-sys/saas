@@ -21,7 +21,7 @@ class Odoo extends Connector
 
     public static function notes(): string
     {
-        return 'يحتاج رابط Odoo (https) واسم قاعدة البيانات ومستخدمًا بمفتاح API وصلاحية قراءة نقاط البيع. تصل الطلبات بعد دفعها بالاستعلام كل دقيقة.';
+        return 'يحتاج رابط Odoo (https) واسم قاعدة البيانات ومستخدمًا بمفتاح API وصلاحية قراءة نقاط البيع. تصل الطلبات بعد دفعها بالاستعلام كل دقيقة. اختُبرت القراءة على خادم Odoo 19 فعلي؛ الإصدارات الأقدم لم تُختبر على خادم أقدم.';
     }
 
     public static function fields(): array

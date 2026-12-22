@@ -71,7 +71,7 @@ return new class extends Migration
             UNIQUE (gateway, event_key)
         );
 
-        CREATE SEQUENCE invoice_number_seq;
+        CREATE SEQUENCE IF NOT EXISTS invoice_number_seq;
         CREATE TABLE invoices (
             id bigserial PRIMARY KEY,
             tenant_id uuid NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,

@@ -28,7 +28,7 @@
         <form class="sp" method="post" action="{{ route('app.billing.checkout') }}">@csrf
           <input type="hidden" name="plan" value="{{ $p->id }}"><input type="hidden" name="period" value="{{ $period }}"><input type="hidden" name="coupon" value="{{ $couponError ? '' : $coupon }}">
           <div><b>{{ money($q['list_price']) }}</b> <span class="muted">{{ $label }}</span></div>
-          <div class="small muted">@if ($q['discount'])خصم {{ money($q['discount']) }} · @endif @if ($q['credit'])رصيد متبقٍ {{ money($q['credit']) }} · @endif @if ($q['vat'])ضريبة {{ money($q['vat']) }} · @endif المستحق {{ money($q['total']) }}</div>
+          <div class="small muted">@if ($q['discount'])خصم {{ money($q['discount']) }} · @endif @if ($q['credit'])رصيد متبقٍ {{ money($q['credit']) }} · @endif @if ($q['vat'])ضريبة {{ money($q['vat']) }} · @endif المستحق {{ money($q['total']) }}@if ($q['unused_credit']) · <b>رصيدك أكبر من هذه المدة، اختر السنوي</b>@endif</div>
           @if ($canAutoRenew && $q['purpose'] !== 'downgrade')<label class="check small"><input type="checkbox" name="auto_renew" value="1"> أوافق على حفظ البطاقة وتجديد الاشتراك تلقائيًا (يمكن الإلغاء)</label>@endif
           <button class="btn block {{ $q['purpose'] === 'downgrade' ? 'ghost' : 'blue' }}">{{ ['new'=>'اشترك','renew'=>'جدّد','upgrade'=>'ترقية','downgrade'=>'تخفيض عند التجديد'][$q['purpose']] }} — {{ $label }}</button>
         </form>

@@ -31,7 +31,7 @@ final class Billing
     /**
      * يحسب العملية المطلوبة دون أي تغيير.
      *
-     * @return array{purpose:string,list_price:int,discount:int,credit:int,net:int,vat_rate:float,vat:int,total:int,coupon_id:?int}
+     * @return array{purpose:string,list_price:int,discount:int,credit:int,unused_credit:int,net:int,vat_rate:float,vat:int,total:int,coupon_id:?int}
      */
     public function quote(Tenant $t, Plan $plan, string $period, ?string $code = null): array
     {
@@ -39,7 +39,8 @@ final class Billing
         $running = $sub && $sub->ends_at->isFuture();
         $purpose = 'new';
         $credit = 0;
-        if ($sub && Access::state($t, $sub) !== 'expired') {
+        // التجديد يمتد من نهاية مدة حالية أو في فترة السماح فقط؛ مدة منتهية قديمة (ولو مُددت التجربة) اشتراك جديد.
+        if ($sub && in_array(Access::state($t, $sub), ['active', 'grace'], true)) {
             $purpose = 'renew';
         }
         if ($running && ($sub->plan_id !== $plan->id || $sub->period !== $period)) {
@@ -50,8 +51,10 @@ final class Billing
                 $purpose = 'downgrade';
             } else {
                 $purpose = 'upgrade';
+                // المتبقي يُحسب من بداية المدة المدفوعة إن لم تبدأ بعد (دفعٌ أثناء التجربة)، فلا يتجاوز المدفوع.
                 $span = max(1, $sub->starts_at->diffInSeconds($sub->ends_at));
-                $credit = (int) floor($sub->paid_net * now()->diffInSeconds($sub->ends_at) / $span);
+                $from = now()->max($sub->starts_at);
+                $credit = (int) min($sub->paid_net, floor($sub->paid_net * $from->diffInSeconds($sub->ends_at) / $span));
             }
         }
 
@@ -64,7 +67,7 @@ final class Billing
         $amount = max(0, $list - $discount - $credit);
 
         return ['purpose' => $purpose, 'list_price' => $list, 'discount' => $discount, 'credit' => min($credit, $list - $discount),
-            'coupon_id' => $coupon?->id] + self::tax($amount);
+            'unused_credit' => max(0, $credit - ($list - $discount)), 'coupon_id' => $coupon?->id] + self::tax($amount);
     }
 
     /** لا ضريبة دون رقم تسجيل ضريبي للمشغّل. */
@@ -124,6 +127,10 @@ final class Billing
         }
         $this->assertFits($t, $plan);
         $q = $this->quote($t, $plan, $period, $code);
+        if ($q['unused_credit'] > 0) {
+            // لا نُسقط رصيدًا دفعه العميل.
+            throw ValidationException::withMessages(['plan' => 'رصيدك المتبقي أكبر من سعر هذه المدة. اختر الدورة السنوية لتستفيد منه كاملًا.']);
+        }
 
         if ($q['purpose'] === 'downgrade') {
             $sub = Subscription::where('tenant_id', $t->id)->firstOrFail();
@@ -132,6 +139,8 @@ final class Billing
 
             return route('app.billing', ['done' => 'downgrade']);
         }
+
+        unset($q['unused_credit']); // ليس عمودًا في الدفعة
 
         return $this->startPayment($t, $user, $q + ['plan_id' => $plan->id, 'period' => $period], $autoRenew);
     }
@@ -275,6 +284,8 @@ final class Billing
         $from = match (true) {
             $p->purpose === 'renew' && $sub !== null => $sub->ends_at->copy(),
             $p->purpose === 'new' && $tenant->trial_ends_at?->isFuture() => $tenant->trial_ends_at->copy(),
+            // ترقية مدة لم تبدأ بعد تبقى على موعد بدايتها، فلا تأكل أيام التجربة.
+            $p->purpose === 'upgrade' && $sub?->starts_at->isFuture() => $sub->starts_at->copy(),
             default => now(),
         };
         $end = $p->period === 'yearly' ? $from->copy()->addYearNoOverflow() : $from->copy()->addMonthNoOverflow();

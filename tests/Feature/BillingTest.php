@@ -238,4 +238,48 @@ class BillingTest extends TestCase
         $this->loginAs($t->owner)->get('/app/billing/return/'.$p->reference);
         $this->assertSame(500, $t->tenant->fresh()->sms_credits);
     }
+
+    public function test_credit_never_exceeds_what_was_paid_when_subscribing_during_trial(): void
+    {
+        $this->simulatorGateway();
+        $t = $this->makeTenant();
+        $trialEnd = $t->tenant->trial_ends_at;
+        $this->pay($t, 'pro');
+        $up = $this->pay($t, 'enterprise');
+
+        $this->assertSame('upgrade', $up->purpose);
+        $this->assertSame(14900, $up->credit);
+        $this->assertSame(39900 - 14900, $up->total);
+        // الترقية أثناء التجربة لا تأكل أيامها.
+        $this->assertTrue($this->sub($t)->starts_at->equalTo($trialEnd));
+        $this->assertTrue($this->sub($t)->ends_at->equalTo($trialEnd->copy()->addMonthNoOverflow()));
+    }
+
+    public function test_upgrade_is_refused_rather_than_silently_dropping_leftover_credit(): void
+    {
+        $this->simulatorGateway();
+        $t = $this->makeTenant();
+        $this->travel(31)->days();
+        $this->pay($t, 'basic', 'yearly');
+        $this->travel(5)->days();
+        $this->loginAs($t->owner)->post('/app/billing/checkout', ['plan' => $this->plan('pro')->id, 'period' => 'monthly'])
+            ->assertSessionHasErrors('plan');
+        $up = $this->pay($t, 'pro', 'yearly');
+        $this->assertSame('paid', $up->status);
+        $this->assertSame(149000 - $up->credit, $up->total);
+    }
+
+    public function test_paying_after_an_extended_trial_starts_a_fresh_period(): void
+    {
+        $this->simulatorGateway();
+        $t = $this->makeTenant();
+        $this->travel(31)->days();
+        $this->pay($t, 'basic');
+        $this->travel(90)->days();
+        $this->inTenant($t);
+        $t->tenant->update(['trial_ends_at' => now()->addDays(7)]);
+        $p = $this->pay($t, 'basic');
+        $this->assertSame('new', $p->purpose);
+        $this->assertTrue($this->sub($t)->ends_at->isFuture());
+    }
 }

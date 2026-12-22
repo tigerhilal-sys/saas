@@ -24,8 +24,13 @@ class AppServiceProvider extends ServiceProvider
             fn (Request $r) => Limit::perMinute($perMinute)->by($name.':'.($by ? $by($r) : $r->ip())));
         $limit('auth', 10);
         $limit('register', 5);
-        $limit('public', 120);
-        $limit('public-write', 20);
+        // عملاء المقهى يشتركون عادةً في عنوان IP واحد (شبكته)، فالحد لكل رابط مع سقف أوسع للعنوان.
+        foreach (['public' => [90, 1500], 'public-write' => [20, 200]] as $name => [$perLink, $perIp]) {
+            RateLimiter::for($name, fn (Request $r) => [
+                Limit::perMinute($perLink)->by($name.':'.$r->ip().'|'.$r->route('token').$r->route('branch')),
+                Limit::perMinute($perIp)->by($name.':'.$r->ip()),
+            ]);
+        }
         $limit('pos-api', 300, fn (Request $r) => hash('sha256', (string) $r->bearerToken().$r->route('publicId').$r->ip()));
         $limit('payment-webhook', 120);
 

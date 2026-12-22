@@ -220,4 +220,30 @@ class OrdersCallingTest extends TestCase
         $this->create($t);
         $this->loginAs($t->owner)->post('/app/orders', ['branch' => $t->branch->id])->assertSessionHasErrors('number');
     }
+
+    /** يبني عميل الإرسال الفعلي: يكشف تغيّر واجهة المكتبة أو غياب امتداد gmp دون اتصال خارجي. */
+    public function test_web_push_client_can_be_built_with_vapid_keys(): void
+    {
+        $keys = \Minishlink\WebPush\VAPID::createVapidKeys();
+        config(['hader.vapid.public' => $keys['publicKey'], 'hader.vapid.private' => $keys['privateKey']]);
+        $this->assertSame(['sent' => 0, 'expired' => [], 'error' => null], (new \App\Services\Push)->send([], ['title' => 'x']));
+    }
+
+    public function test_customers_sharing_one_wifi_address_do_not_throttle_each_other(): void
+    {
+        $t = $this->makeTenant();
+        $tokens = array_map(fn () => $this->create($t)->trackingToken(), range(1, 3));
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        foreach ($tokens as $token) {
+            foreach (range(1, 60) as $i) {
+                $this->getJson("/t/$token/status")->assertOk();
+            }
+        }
+        foreach (range(1, 30) as $i) {
+            $this->getJson("/t/{$tokens[0]}/status")->assertOk();
+        }
+        $this->getJson("/t/{$tokens[0]}/status")->assertStatus(429);
+        $this->getJson("/t/{$tokens[1]}/status")->assertOk();
+    }
 }

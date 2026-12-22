@@ -19,7 +19,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
-        CREATE FUNCTION hc_tenant() RETURNS uuid LANGUAGE sql STABLE AS
+        CREATE OR REPLACE FUNCTION hc_tenant() RETURNS uuid LANGUAGE sql STABLE AS
             $$ SELECT nullif(current_setting('app.tenant_id', true), '')::uuid $$;
         SQL);
 
@@ -87,7 +87,7 @@ return new class extends Migration
         GRANT SELECT (id, tenant_id, name, email, phone, role) ON users TO hc_platform;
 
         -- مؤشرات مجمعة غير تعريفية: أعداد على مستوى المنصة كلها دون أي تفصيل لمنشأة.
-        CREATE FUNCTION hc_platform_usage() RETURNS TABLE (orders_30d bigint, calls_30d bigint)
+        CREATE OR REPLACE FUNCTION hc_platform_usage() RETURNS TABLE (orders_30d bigint, calls_30d bigint)
             LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
             SELECT count(*), coalesce(sum(call_count), 0) FROM orders WHERE created_at > now() - interval '30 days'
         $$;
@@ -110,7 +110,7 @@ return new class extends Migration
         foreach ($lookups as $signature => [$sql]) {
             $name = strtok($signature, '(');
             DB::unprepared("
-                CREATE FUNCTION {$signature} RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS \$\$ {$sql} \$\$;
+                CREATE OR REPLACE FUNCTION {$signature} RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS \$\$ {$sql} \$\$;
                 REVOKE ALL ON FUNCTION {$name}(text) FROM PUBLIC;
                 GRANT EXECUTE ON FUNCTION {$name}(text) TO hc_app;
             ");
@@ -118,18 +118,18 @@ return new class extends Migration
 
         // للمهام المجدولة: معرّفات المنشآت فقط، بلا أي بيانات.
         DB::unprepared(<<<'SQL'
-        CREATE FUNCTION hc_tenant_ids() RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+        CREATE OR REPLACE FUNCTION hc_tenant_ids() RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
             $$ SELECT id FROM tenants $$;
         REVOKE ALL ON FUNCTION hc_tenant_ids() FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION hc_tenant_ids() TO hc_app;
 
-        CREATE FUNCTION hc_coupon_uses(p bigint) RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
+        CREATE OR REPLACE FUNCTION hc_coupon_uses(p bigint) RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
             $$ SELECT count(*) FROM payments WHERE coupon_id = p AND status = 'paid' $$;
         REVOKE ALL ON FUNCTION hc_coupon_uses(bigint) FROM PUBLIC;
         GRANT EXECUTE ON FUNCTION hc_coupon_uses(bigint) TO hc_app;
 
         -- الفواتير وسجل التدقيق غير قابلة للتعديل أو الحذف حتى لمالك الجداول.
-        CREATE FUNCTION hc_immutable() RETURNS trigger LANGUAGE plpgsql AS
+        CREATE OR REPLACE FUNCTION hc_immutable() RETURNS trigger LANGUAGE plpgsql AS
             $$ BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$;
         CREATE TRIGGER invoices_immutable BEFORE UPDATE OR DELETE ON invoices FOR EACH ROW EXECUTE FUNCTION hc_immutable();
         CREATE TRIGGER audit_immutable BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW EXECUTE FUNCTION hc_immutable();

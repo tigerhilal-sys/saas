@@ -10,6 +10,8 @@
     "license": "proprietary",
     "require": {
         "php": "^8.3",
+        "ext-gmp": "*",
+        "ext-pdo_pgsql": "*",
         "chillerlan/php-qrcode": "^6.0",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
