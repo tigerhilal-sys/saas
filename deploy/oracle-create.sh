@@ -27,7 +27,8 @@ main() {
     cat <<MSG
 سيُنشأ في حسابك (المنطقة: ${OCI_REGION:-الحالية}):
   - شبكة جديدة $NAME-vcn، مفتوح فيها: 22 (الدخول) و80 و443 (الموقع)
-  - خادم $NAME: Ubuntu 24.04، ‏VM.Standard.A1.Flex، معالجان و12 جيجا (ضمن المجاني الدائم)
+  - خادم $NAME: Ubuntu 24.04، معالجان و12 جيجا (ضمن المجاني الدائم)
+    وإن كانت سعته ممتلئة: معالج و6 جيجا، ثم المجاني الصغير (1 جيجا، يكفي للتجربة)
   - وسيُنشر عليه «حاضر نداء» على $domain تلقائيًا بعد توجيه النطاق إليه
 MSG
     # سطر فارغ (لصق زائد أو Enter) يعيد السؤال ولا يلغي.
@@ -61,12 +62,8 @@ MSG
     [ -n "$subnet" ] || subnet="$(create network subnet create --vcn-id "$vcn" --display-name "$NAME-subnet" --cidr-block 10.20.1.0/24 --dns-label web)"
 
     step "الخادم"
-    local ad image
+    local ad
     ad="$(oci iam availability-domain list --compartment-id "$C" --query 'data[0].name' --raw-output)"
-    image="$(find_one compute image list --operating-system "Canonical Ubuntu" --operating-system-version 24.04 \
-        --shape VM.Standard.A1.Flex --sort-by TIMECREATED --sort-order DESC \
-        --query "data[?!contains(\"display-name\", 'Minimal')] | [0].id")"
-    [ -n "$image" ] || die "لم أجد صورة Ubuntu 24.04 لهذا النوع."
 
     mkdir -p ~/.ssh
     # RSA لا ed25519: ‏Cloud Shell يعمل بوضع FIPS ويرفض ed25519.
@@ -76,21 +73,14 @@ MSG
     trap 'rm -f "$BOOT"' EXIT
     boot_script "$domain" >"$BOOT"
 
-    local size out
-    for size in '2 12' '1 6'; do
-        read -r ocpu gb <<<"$size"
-        echo "محاولة: $ocpu معالج و$gb جيجا..."
-        if out="$(oci compute instance launch --compartment-id "$C" --availability-domain "$ad" \
-            --display-name "$NAME" --shape VM.Standard.A1.Flex --shape-config "{\"ocpus\":$ocpu,\"memoryInGBs\":$gb}" \
-            --image-id "$image" --subnet-id "$subnet" --assign-public-ip true \
-            --ssh-authorized-keys-file ~/.ssh/nd.pub --user-data-file "$BOOT" \
-            --wait-for-state RUNNING --query 'data.id' --raw-output 2>&1)"; then
-            id="$(grep -o 'ocid1\.instance\.[^"[:space:]]*' <<<"$out" | tail -1)"
-            break
-        fi
-        grep -qiE 'out of (host )?capacity|OutOfCapacity|OutOfHostCapacity' <<<"$out" || { echo "$out" >&2; die "تعذر إنشاء الخادم. أرسل صورة الرسالة."; }
+    local plan shape ocpu gb
+    for plan in 'VM.Standard.A1.Flex 2 12' 'VM.Standard.A1.Flex 1 6' 'VM.Standard.E2.1.Micro'; do
+        read -r shape ocpu gb <<<"$plan"
+        if [ -n "$ocpu" ]; then echo "محاولة: $ocpu معالج و$gb جيجا..."; else echo "محاولة: المجاني الصغير (1 جيجا)..."; fi
+        id="$(launch "$shape" "$ocpu" "$gb")" || die "تعذر إنشاء الخادم. أرسل صورة الرسالة."
+        [ -z "$id" ] || break
     done
-    [ -n "$id" ] || die "السعة المجانية ممتلئة الآن في هذه المنطقة. أعد الأمر نفسه بعد ساعات."
+    [ -n "$id" ] || die "لم يُنشأ الخادم: السعة المجانية ممتلئة الآن أو طلب Oracle التمهل. أعد الأمر نفسه بعد ساعة."
     finish "$id" "$domain"
 }
 
@@ -98,10 +88,48 @@ die() { echo "خطأ: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
 tcp() { echo "{\"source\":\"0.0.0.0/0\",\"protocol\":\"6\",\"tcpOptions\":{\"destinationPortRange\":{\"min\":$1,\"max\":$1}}}"; }
 
+# يطبع معرّف الخادم الجديد، أو لا شيء إن لم تتوفر سعة. يرجع 1 لأي خطأ آخر.
+launch() {
+    local shape="$1" image out id attempt
+    local size=()
+    [ -z "$2" ] || size=(--shape-config "{\"ocpus\":$2,\"memoryInGBs\":$3}")
+    image="$(find_one compute image list --operating-system "Canonical Ubuntu" --operating-system-version 24.04 \
+        --shape "$shape" --sort-by TIMECREATED --sort-order DESC \
+        --query "data[?!contains(\"display-name\", 'Minimal')] | [0].id")" || return 1
+    [ -n "$image" ] || return 0
+
+    for attempt in 1 2 3 4; do
+        if out="$(oci compute instance launch --compartment-id "$C" --availability-domain "$ad" \
+            --display-name "$NAME" --shape "$shape" "${size[@]}" \
+            --image-id "$image" --subnet-id "$subnet" --assign-public-ip true \
+            --ssh-authorized-keys-file ~/.ssh/nd.pub --user-data-file "$BOOT" \
+            --wait-for-state RUNNING --query 'data.id' --raw-output 2>&1)"; then
+            grep -o 'ocid1\.instance\.[^"[:space:]]*' <<<"$out" | tail -1
+            return 0
+        fi
+        if grep -qiE 'TooManyRequests|too many requests' <<<"$out"; then
+            echo "  Oracle يطلب التمهل، أنتظر دقيقتين... (لا تقفل النافذة)" >&2
+            sleep 120
+            # ربما أُنشئ الخادم فعلًا: لا ننشئ ثانيًا.
+            id="$(find_one compute instance list --display-name "$NAME" \
+                --query "data[?\"lifecycle-state\"!='TERMINATED' && \"lifecycle-state\"!='TERMINATING'] | [0].id")"
+            [ -z "$id" ] || { echo "$id"; return 0; }
+            continue
+        fi
+        if grep -qiE 'out of (host )?capacity|OutOfCapacity|OutOfHostCapacity|LimitExceeded' <<<"$out"; then
+            echo "  غير متاح الآن." >&2
+            sleep 20
+            return 0
+        fi
+        echo "$out" >&2
+        return 1
+    done
+}
+
 # يطبع المعرّف أو لا شيء.
 find_one() {
     local v
-    v="$(oci "$@" --compartment-id "$C" --raw-output)"
+    v="$(oci "$@" --compartment-id "$C" --raw-output)" || return 1
     [ "$v" = null ] || [ "$v" = None ] || printf '%s' "$v"
 }
 create() {

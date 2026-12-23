@@ -24,6 +24,8 @@ main() {
     other="$(ls /etc/nginx/sites-enabled 2>/dev/null | grep -vxE 'default|hader-call' || true)"
     [ -z "$other" ] || die "على هذا الخادم مواقع أخرى ($other). ثبّت على خادم مستقل."
 
+    add_swap
+
     step "تثبيت الحزم"
     export DEBIAN_FRONTEND=noninteractive COMPOSER_ALLOW_SUPERUSER=1
     apt-get update -qq </dev/null
@@ -154,6 +156,18 @@ env_value() { sed -n "s/^$1=//p" .env | tail -1 | sed 's/[[:space:]]*#.*//; s/^"
 # القيم مولدة (أرقام وحروف) أو روابط؛ الفاصل | لا يظهر فيها.
 set_env() {
     if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >>.env; fi
+}
+
+# الخوادم الصغيرة (أقل من 2 جيجا) تحتاج swap وإلا توقف التثبيت أو قاعدة البيانات.
+add_swap() {
+    [ "$(awk '/^MemTotal:/{print $2}' /proc/meminfo)" -lt 1900000 ] || return 0
+    [ -z "$(swapon --show --noheadings)" ] || return 0
+    step "ذاكرة إضافية (swap)"
+    [ -f /swapfile ] || fallocate -l 2G /swapfile
+    chmod 600 /swapfile
+    mkswap -q /swapfile
+    swapon /swapfile
+    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
 }
 
 # صور Ubuntu من Oracle تحجب كل المنافذ عدا SSH بقواعد iptables.
