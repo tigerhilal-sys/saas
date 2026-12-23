@@ -69,7 +69,8 @@ MSG
     [ -n "$image" ] || die "لم أجد صورة Ubuntu 24.04 لهذا النوع."
 
     mkdir -p ~/.ssh
-    [ -f ~/.ssh/nd ] || ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/nd
+    # RSA لا ed25519: ‏Cloud Shell يعمل بوضع FIPS ويرفض ed25519.
+    [ -f ~/.ssh/nd.pub ] || ssh-keygen -q -t rsa -b 4096 -N "" -f ~/.ssh/nd
 
     BOOT="$(mktemp)"
     trap 'rm -f "$BOOT"' EXIT
