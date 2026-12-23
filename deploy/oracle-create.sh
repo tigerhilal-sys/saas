@@ -30,9 +30,15 @@ main() {
   - خادم $NAME: Ubuntu 24.04، ‏VM.Standard.A1.Flex، معالجان و12 جيجا (ضمن المجاني الدائم)
   - وسيُنشر عليه «حاضر نداء» على $domain تلقائيًا بعد توجيه النطاق إليه
 MSG
-    local answer
-    read -r -p "اكتب yes للمتابعة: " answer
-    [ "$answer" = yes ] || die "أُلغي. لم يُنشأ شيء."
+    # سطر فارغ (لصق زائد أو Enter) يعيد السؤال ولا يلغي.
+    local answer=""
+    while [ -z "$answer" ]; do
+        read -r -p "اكتب yes أو نعم للمتابعة: " answer || break
+    done
+    case "${answer,,}" in
+        yes | y | نعم | غثس) ;; # «غثس» هي yes ولوحة المفاتيح عربية
+        *) die "أُلغي، ولم يُنشأ شيء. المكتوب: «$answer». للمتابعة أعد الأمر واكتب yes." ;;
+    esac
 
     step "الشبكة"
     local vcn igw rt sl subnet
