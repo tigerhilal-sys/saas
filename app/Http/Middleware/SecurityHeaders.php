@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 class SecurityHeaders
 {
     /** صفحات الدفع قد تُحوَّل إليها النماذج (CSP form-action يشمل التحويلات). */
-    private const CHECKOUT_HOSTS = 'https://checkout.moyasar.com https://api.moyasar.com https://*.tap.company https://secure.paytabs.sa https://*.oppwa.com';
+    private const CHECKOUT_HOSTS = 'https://checkout.moyasar.com https://api.moyasar.com https://*.tap.company https://secure.paytabs.sa https://*.oppwa.com https://payment.aeen.sa https://*.aeen.sa https://*.myfatoorah.com';
 
     public function handle(Request $request, Closure $next): mixed
     {

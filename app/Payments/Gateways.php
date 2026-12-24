@@ -11,6 +11,7 @@ final class Gateways
         'tap' => Tap::class,
         'paytabs' => PayTabs::class,
         'hyperpay' => HyperPay::class,
+        'aeen' => Aeen::class,
         'simulator' => Simulator::class,
     ];
 

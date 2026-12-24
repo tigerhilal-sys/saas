@@ -36,6 +36,12 @@ abstract class Gateway
     /** إشعار تجريبي موقّع بالإعدادات المحفوظة، بمرجع لا وجود له. @return array{headers: array, body: string} */
     abstract public function sampleWebhook(): array;
 
+    /** بوابة لا تُرسل إشعارات موثقة تُؤكَّد دفعاتها بالاستعلام وحده. */
+    public static function supportsWebhook(): bool
+    {
+        return true;
+    }
+
     public function supportsRecurring(): bool
     {
         return false;

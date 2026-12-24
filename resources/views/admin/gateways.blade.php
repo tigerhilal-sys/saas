@@ -13,7 +13,11 @@
       <span class="badge {{ $g->is_enabled ? 'active' : 'disabled' }}">{{ $g->is_enabled ? 'مفعّلة' : 'معطلة' }}</span>@if ($g->is_default)<span class="badge">الافتراضية</span>@endif
       <span class="badge {{ $g->mode === 'production' ? 'grace' : 'pending' }}">{{ $g->mode === 'production' ? 'Production' : 'Sandbox' }}</span>
       <span class="badge {{ $g->connection_ok ? 'active' : ($g->connection_ok === false ? 'failed' : 'pending') }}">{{ $g->connection_ok ? 'الاتصال ناجح' : ($g->connection_ok === false ? 'الاتصال فاشل' : 'لم يُختبر') }}</span></span></div>
+    @if ($class::supportsWebhook())
     <p class="small">عنوان Webhook (سجّله في لوحة المزود):<code class="secret">{{ route('webhooks.payment', $g->driver) }}</code></p>
+    @else
+    <p class="small">لا يلزم Webhook: يتأكد النظام من الدفع بالاستعلام من المزود عند رجوع العميل وكل 5 دقائق. أضف <code>{{ parse_url(config('app.url'), PHP_URL_HOST) }}</code> ضمن نطاقات callback المسموحة لدى المزود.</p>
+    @endif
     <table class="small"><tr><th>آخر عملية ناجحة</th><td>{{ dt($g->last_success_at) }}</td><th>آخر Webhook وصل</th><td>{{ dt($g->last_webhook_at) }}</td></tr>
       <tr><th>آخر خطأ</th><td colspan="3">{{ $g->last_error ? dt($g->last_error_at).' — '.$g->last_error : '—' }}</td></tr></table>
     <form method="post" action="{{ route('admin.gateways.save', $g->id) }}">@csrf
@@ -31,7 +35,9 @@
     </form>
     <div class="row sp">
       <form method="post" action="{{ route('admin.gateways.test', $g->id) }}">@csrf<button class="btn ghost sm">اختبار الاتصال</button></form>
+      @if ($class::supportsWebhook())
       <form method="post" action="{{ route('admin.gateways.test', $g->id) }}">@csrf<input type="hidden" name="kind" value="webhook"><button class="btn ghost sm">اختبار استقبال Webhook</button></form>
+      @endif
     </div>
   </div>
 @endforeach
