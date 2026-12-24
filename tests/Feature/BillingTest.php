@@ -239,6 +239,15 @@ class BillingTest extends TestCase
         $this->assertSame(500, $t->tenant->fresh()->sms_credits);
     }
 
+    public function test_sms_pack_is_not_sold_while_sms_is_not_configured(): void
+    {
+        config(['hader.sms.driver' => 'none']);
+        \App\Support\Settings::set('pricing_published', true);
+        $t = $this->makeTenant();
+        $this->loginAs($t->owner)->post('/app/billing/sms')->assertSessionHasErrors('plan');
+        $this->loginAs($t->owner)->get('/app/billing')->assertOk()->assertDontSee('/app/billing/sms');
+    }
+
     public function test_credit_never_exceeds_what_was_paid_when_subscribing_during_trial(): void
     {
         $this->simulatorGateway();

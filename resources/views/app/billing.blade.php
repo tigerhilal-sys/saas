@@ -35,7 +35,9 @@
       @endforeach
     </div>@endforeach
   </div>
+  @if (\App\Services\Sms::configured())
   <form class="card row between sp" method="post" action="{{ route('app.billing.sms') }}">@csrf<span>حزمة {{ $smsPack }} رسالة SMS — {{ money($smsPrice) }} · رصيدك الإضافي: {{ $tenant->sms_credits }}</span><button class="btn ghost">شراء</button></form>
+  @endif
 @endif
 <div class="card table sp"><h2>الفواتير</h2>
   @if ($invoices->isEmpty())<p class="muted">لا فواتير بعد.</p>@else<table><tr><th>الرقم</th><th>التاريخ</th><th>الإجمالي</th><th></th></tr>@foreach ($invoices as $i)<tr><td class="ltr">{{ $i->number }}</td><td>{{ dt($i->issued_at, 'Y-m-d') }}</td><td>{{ money($i->total) }}</td><td><a href="{{ route('app.billing.invoice', $i->id) }}">عرض</a></td></tr>@endforeach</table>@endif

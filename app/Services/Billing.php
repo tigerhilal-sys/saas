@@ -147,7 +147,8 @@ final class Billing
 
     public function buySmsPack(Tenant $t, User $user): string
     {
-        if (! Settings::get('pricing_published')) {
+        // لا نبيع رسائل لا يمكن إرسالها.
+        if (! Settings::get('pricing_published') || ! Sms::configured()) {
             throw ValidationException::withMessages(['plan' => 'الشراء غير متاح بعد.']);
         }
         $price = (int) Settings::get('sms_pack_price');
