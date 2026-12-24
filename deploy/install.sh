@@ -41,6 +41,8 @@ main() {
         git clone -q "$repo" "$app" </dev/null
     fi
     cd "$app"
+    # صلاحية التنفيذ التي يضيفها المثبّت لا تُعد تعديلًا، حتى لا يتعطل git pull لاحقًا.
+    git config core.fileMode false
     composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress -q </dev/null
 
     systemctl enable -q --now postgresql
