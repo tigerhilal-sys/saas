@@ -8,6 +8,8 @@ use App\Models\Plan;
 use App\Models\Tenant;
 use App\Services\Access;
 use App\Services\Push;
+use App\Services\QrSessions;
+use App\Support\Experience;
 use App\Support\Settings;
 use App\Support\Tenancy;
 use Illuminate\Http\Request;
@@ -51,19 +53,31 @@ class PublicController
         $hash = hash('sha256', $token);
         $tenant = $this->enter('hc_lookup_tracking', $hash);
         $order = Order::where('tracking_hash', $hash)->firstOrFail();
-        // رابط التتبع مؤقت.
-        abort_if($order->created_at->lt(now()->subDays(2)), 410, 'انتهت صلاحية رابط المتابعة.');
 
         return [$tenant, $order, Branch::findOrFail($order->branch_id)];
     }
 
-    public function track(string $token)
+    /** رابط التتبع مؤقت. */
+    private function linkExpired(Order $order): bool
+    {
+        return $order->created_at->lt(now()->subDays(2));
+    }
+
+    public function track(Request $request, string $token)
     {
         [$tenant, $order, $branch] = $this->tracked($token);
+        // بعد انتهاء الرابط نعيد العميل لصفحة المنشأة، لا لصفحة خطأ (التطبيق المثبّت يفتح آخر رابط).
+        if ($this->linkExpired($order)) {
+            return redirect()->route('qr.home', $branch->public_token);
+        }
+        $request->session()->put("qr_order.{$branch->id}", $order->id);
+        $finished = in_array($order->status, ['delivered', 'cancelled'], true);
 
         return view('customer.track', [
             'tenant' => $tenant, 'order' => $order, 'branch' => $branch, 'token' => $token,
-            'vapid' => Push::configured() ? config('hader.vapid.public') : null,
+            'vapid' => Push::configured() && Experience::get($tenant, 'push_enabled') && ! $finished ? config('hader.vapid.public') : null,
+            'install' => Experience::get($tenant, 'pwa_install') && ! $finished,
+            'thanks' => Experience::get($tenant, 'text_thanks'),
             'rated' => DB::table('ratings')->where('order_id', $order->id)->exists(),
         ]);
     }
@@ -71,6 +85,7 @@ class PublicController
     public function trackStatus(string $token)
     {
         [, $order] = $this->tracked($token);
+        abort_if($this->linkExpired($order), 410);
 
         return response()->json(['status' => $order->status, 'label' => STATUS_AR[$order->status], 'calls' => $order->call_count])
             ->header('Cache-Control', 'no-store');
@@ -78,25 +93,46 @@ class PublicController
 
     public function manifest(string $token)
     {
-        [$tenant, $order] = $this->tracked($token);
+        $this->tracked($token);
+
+        return $this->webManifest(route('track', $token, false));
+    }
+
+    public function branchManifest(string $token)
+    {
+        $this->branchPage($token);
+
+        return $this->webManifest(route('qr.home', $token, false));
+    }
+
+    /** معرّف ثابت: تطبيق واحد باسم حاضر نداء مهما تغير رابط البداية. */
+    private function webManifest(string $start)
+    {
+        $icon = fn (string $file, int $size, string $purpose = 'any') => [
+            'src' => "/assets/{$file}.png", 'sizes' => "{$size}x{$size}", 'type' => 'image/png', 'purpose' => $purpose,
+        ];
 
         return response()->json([
-            'name' => "طلب {$order->number} — {$tenant->trade_name}", 'short_name' => "طلب {$order->number}",
-            'start_url' => route('track', $token, false), 'scope' => '/', 'display' => 'standalone', 'lang' => 'ar', 'dir' => 'rtl',
-            'background_color' => '#ffffff', 'theme_color' => $tenant->setting('brand_color', '#4A2F1F'),
-            'icons' => [['src' => '/assets/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png']],
+            'id' => '/?app=hader-call', 'name' => 'حاضر نداء', 'short_name' => 'حاضر',
+            'start_url' => $start, 'scope' => '/', 'display' => 'standalone', 'lang' => 'ar', 'dir' => 'rtl',
+            'background_color' => '#FAF5EC', 'theme_color' => '#2A1A12',
+            'icons' => [$icon('icon-192', 192), $icon('icon-512', 512), $icon('icon-maskable-512', 512, 'maskable')],
         ])->header('Content-Type', 'application/manifest+json');
     }
 
     public function subscribe(Request $request, string $token)
     {
-        [, $order] = $this->tracked($token);
+        [$tenant, $order] = $this->tracked($token);
+        abort_if($this->linkExpired($order), 410);
+        abort_unless(Experience::get($tenant, 'push_enabled'), 403, 'الإشعارات غير مفعلة لهذه المنشأة.');
+        abort_if(in_array($order->status, ['delivered', 'cancelled'], true), 422, 'انتهى الطلب.');
         $d = $request->validate([
             'endpoint' => ['required', 'string', 'max:800'],
             'keys.p256dh' => ['required', 'string', 'max:200'], 'keys.auth' => ['required', 'string', 'max:100'],
         ]);
         abort_unless(Push::allowedEndpoint($d['endpoint']), 422, 'خدمة إشعارات غير معروفة.');
-        abort_if(DB::table('push_subscriptions')->where('order_id', $order->id)->count() >= 5, 429);
+        $others = DB::table('push_subscriptions')->where('order_id', $order->id)->where('endpoint', '<>', $d['endpoint'])->count();
+        abort_if($others >= 5, 429);
         DB::table('push_subscriptions')->updateOrInsert(
             ['order_id' => $order->id, 'endpoint' => $d['endpoint']],
             ['tenant_id' => $order->tenant_id, 'public_key' => $d['keys']['p256dh'], 'auth_token' => $d['keys']['auth']],
@@ -107,7 +143,8 @@ class PublicController
 
     public function rate(Request $request, string $token)
     {
-        [, $order] = $this->tracked($token);
+        [, $order, $branch] = $this->tracked($token);
+        abort_if($this->linkExpired($order), 410);
         abort_unless(in_array($order->status, ['ready', 'called', 'delivered'], true), 422);
         $d = $request->validate(['stars' => ['required', 'integer', 'between:1,5'], 'comment' => ['nullable', 'string', 'max:500']]);
         DB::table('ratings')->insertOrIgnore([
@@ -115,15 +152,83 @@ class PublicController
             'stars' => $d['stars'], 'comment' => $d['comment'] ?? null,
         ]);
 
-        return redirect()->route('track', $token);
+        return $order->status === 'delivered'
+            ? redirect()->route('qr.home', $branch->public_token)->with('ok', 'شكرًا لتقييمك 🌟')
+            : redirect()->route('track', $token);
     }
 
-    public function branch(string $token)
+    /** @return array{0: Tenant, 1: Branch} */
+    private function branchPage(string $token): array
     {
         $tenant = $this->enter('hc_lookup_branch', $token);
-        $branch = Branch::where('public_token', $token)->firstOrFail();
 
-        return view('customer.branch', ['tenant' => $tenant, 'branch' => $branch, 'open' => Access::operational($tenant) && $tenant->setting('number_lookup', true)]);
+        return [$tenant, Branch::where('public_token', $token)->firstOrFail()];
+    }
+
+    /** طلب هذا الجهاز الجاري في الفرع، إن وُجد. */
+    private function remembered(Request $request, Branch $branch): ?Order
+    {
+        $id = $request->session()->get("qr_order.{$branch->id}");
+
+        return $id ? Order::where('id', $id)->where('branch_id', $branch->id)->whereNotIn('status', ['delivered', 'cancelled'])
+            ->where('created_at', '>', now()->subDays(2))->first() : null;
+    }
+
+    /** رابط رمز الستاند الثابت: إن كانت مهلة فاتورة مفتوحة ربطنا الجوال بها. */
+    public function branch(Request $request, string $token, QrSessions $sessions)
+    {
+        [$tenant, $branch] = $this->branchPage($token);
+        $smart = Access::operational($tenant) && Experience::get($tenant, 'qr_smart');
+        $session = $smart ? $sessions->active($branch) : null;
+        $mine = $smart ? $this->remembered($request, $branch) : null;
+
+        return $this->branchView($tenant, $branch, [
+            'claim' => $session?->public_id,
+            // جهاز معه طلب جارٍ لا يربط غيره تلقائيًا (زر الرجوع أو إعادة التحميل).
+            'auto' => $session && (! $mine || $mine->id === $session->order_id),
+            'mine' => $mine, 'smart' => $smart,
+        ]);
+    }
+
+    /** الصفحة الرئيسية للمنشأة: لا تربط أي طلب أبدًا، وإليها يعود العميل بعد الاستلام. */
+    public function home(Request $request, string $token)
+    {
+        [$tenant, $branch] = $this->branchPage($token);
+        $smart = Access::operational($tenant) && Experience::get($tenant, 'qr_smart');
+
+        return $this->branchView($tenant, $branch, [
+            'claim' => null, 'auto' => false, 'mine' => $smart ? $this->remembered($request, $branch) : null, 'smart' => $smart,
+        ]);
+    }
+
+    private function branchView(Tenant $tenant, Branch $branch, array $data)
+    {
+        return response()->view('customer.branch', $data + [
+            'tenant' => $tenant, 'branch' => $branch,
+            'open' => Access::operational($tenant) && $tenant->setting('number_lookup', true),
+            'install' => (bool) Experience::get($tenant, 'pwa_install'),
+            'window' => (int) Experience::get($tenant, 'qr_window'),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function claim(Request $request, string $token, QrSessions $sessions)
+    {
+        [$tenant, $branch] = $this->branchPage($token);
+        abort_unless(Access::operational($tenant) && Experience::get($tenant, 'qr_smart'), 404);
+        $id = (string) $request->input('session');
+        $order = $sessions->claim($branch, $id);
+        if (! $order) {
+            // إعادة إرسال من الجهاز الذي ربط فعلًا.
+            if ($request->session()->get('qr_claimed') === $id && $mine = $this->remembered($request, $branch)) {
+                return redirect()->route('track', $mine->trackingToken(), 303);
+            }
+
+            return redirect()->route('qr.home', $token)->with('error',
+                'تعذر الربط: انتهت مهلة المسح أو استُخدم الرمز. طلبك محفوظ وسيُنادى عليك كالمعتاد.');
+        }
+        $request->session()->put(["qr_order.{$branch->id}" => $order->id, 'qr_claimed' => $id]);
+
+        return redirect()->route('track', $order->trackingToken(), 303);
     }
 
     public function find(Request $request, string $token)

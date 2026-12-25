@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Tenant;
+use App\Support\Experience;
 use App\Support\Settings;
 use App\Support\Tenancy;
 use Illuminate\Support\Facades\Auth;
@@ -28,7 +29,7 @@ final class Orders
     ];
 
     /**
-     * @param  array{number?:?string,phone?:?string,name?:?string,source:string,connection_id?:?int,external_id?:?string,items?:?array}  $d
+     * @param  array{number?:?string,phone?:?string,name?:?string,source:string,connection_id?:?int,external_id?:?string,items?:?array,qr?:bool}  $d
      */
     public function create(Tenant $tenant, Branch $branch, array $d): Order
     {
@@ -79,6 +80,11 @@ final class Orders
             ]);
             $order->update(['tracking_hash' => hash('sha256', $order->trackingToken())]);
             $this->event($order, 'received', ['source' => $d['source']]);
+            // فاتورة جديدة تفتح مسح رمز الستاند لمدة قصيرة.
+            if (($d['qr'] ?? true) && Experience::get($tenant, 'qr_smart')
+                && ($d['source'] !== 'manual' || Experience::get($tenant, 'qr_manual'))) {
+                app(QrSessions::class)->open($tenant, $order);
+            }
 
             return $order->refresh();
         });
@@ -86,7 +92,8 @@ final class Orders
 
     public function transition(Order $order, string $to): Order
     {
-        return DB::transaction(function () use ($order, $to) {
+        $note = null;
+        $o = DB::transaction(function () use ($order, $to, &$note) {
             $o = Order::where('id', $order->id)->lockForUpdate()->firstOrFail();
             if ($o->status === $to) {
                 return $o;
@@ -96,9 +103,22 @@ final class Orders
             }
             $o->update(['status' => $to, $to.'_at' => now()]);
             $this->event($o, $to);
+            if (in_array($to, ['delivered', 'cancelled'], true)) {
+                app(QrSessions::class)->close($o);
+            } elseif (in_array($to, ['preparing', 'ready'], true)) {
+                $tenant = Tenant::findOrFail($o->tenant_id);
+                if ($this->pushWanted($tenant, $o, 'push_'.$to)) {
+                    $note = $this->notification($o, 'push', $to);
+                }
+            }
 
             return $o;
         });
+        if ($note) {
+            SendNotification::dispatch($o->tenant_id, $note)->afterCommit();
+        }
+
+        return $o;
     }
 
     /**
@@ -124,16 +144,14 @@ final class Orders
             $this->event($o, $o->call_count > 1 ? 'recalled' : 'called', ['count' => $o->call_count]);
 
             $channels = [];
-            if (DB::table('push_subscriptions')->where('order_id', $o->id)->exists()) {
+            if ($this->pushWanted($tenant, $o, 'push_called')) {
                 $channels[] = 'push';
             }
             if ($o->customer_id && $tenant->setting('sms_enabled')) {
                 $channels[] = 'sms';
             }
 
-            return array_map(fn ($c) => DB::table('notifications')->insertGetId(
-                ['tenant_id' => $o->tenant_id, 'order_id' => $o->id, 'channel' => $c]
-            ), $channels);
+            return array_values(array_filter(array_map(fn ($c) => $this->notification($o, $c, 'called:'.$o->call_count), $channels)));
         });
 
         foreach ($ids as $id) {
@@ -141,6 +159,19 @@ final class Orders
         }
 
         return $ids;
+    }
+
+    private function pushWanted(Tenant $tenant, Order $o, string $setting): bool
+    {
+        return Experience::get($tenant, 'push_enabled') && Experience::get($tenant, $setting)
+            && DB::table('push_subscriptions')->where('order_id', $o->id)->exists();
+    }
+
+    /** يعيد null إن سُجّل إشعار هذا الحدث من قبل. */
+    private function notification(Order $o, string $channel, string $event): ?int
+    {
+        return DB::selectOne('INSERT INTO notifications (tenant_id, order_id, channel, event) VALUES (?, ?, ?, ?)
+            ON CONFLICT DO NOTHING RETURNING id', [$o->tenant_id, $o->id, $channel, $event])?->id;
     }
 
     private function event(Order $o, string $type, array $meta = []): void

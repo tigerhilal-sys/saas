@@ -50,6 +50,8 @@ final class Hub
                     'source' => $c->provider === 'custom' ? 'api' : 'pos', 'connection_id' => $c->id,
                     'external_id' => $externalId, 'number' => $n->number === null ? null : Str::limit($n->number, 20, ''),
                     'phone' => $n->phone, 'name' => $n->customerName, 'items' => $n->items,
+                    // طلب يصل منتهيًا (مزامنة متأخرة) لا يفتح رمز الستاند.
+                    'qr' => ! in_array($n->status, ['delivered', 'cancelled'], true),
                 ]);
             } catch (\Illuminate\Database\UniqueConstraintViolationException) {
                 $order = $find() ?? throw new \RuntimeException('تعارض أثناء إدراج الطلب.');

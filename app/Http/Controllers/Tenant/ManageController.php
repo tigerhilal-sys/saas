@@ -12,6 +12,7 @@ use App\Support\Tenancy;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
 use Illuminate\Http\Request;
+use App\Support\Experience;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -225,6 +226,33 @@ class ManageController extends TenantController
         $t->update(['trade_name' => $d['trade_name'], 'settings' => $settings]);
 
         return back()->with('ok', 'حُفظت الهوية والإعدادات.');
+    }
+
+    public function experience(Request $request)
+    {
+        $tenant = $this->tenant($request);
+        $values = collect(Experience::DEFAULTS)->map(fn ($v, $k) => Experience::get($tenant, $k))->all();
+
+        return view('app.experience', ['v' => $values]);
+    }
+
+    public function saveExperience(Request $request)
+    {
+        $d = $request->validate([
+            'qr_window' => ['required', 'integer', 'between:5,300'],
+            'text_called' => ['nullable', 'string', 'max:140'], 'text_update' => ['nullable', 'string', 'max:140'],
+            'text_thanks' => ['nullable', 'string', 'max:140'],
+        ]);
+        foreach (Experience::DEFAULTS as $key => $default) {
+            if (is_bool($default)) {
+                $d[$key] = $request->boolean($key);
+            }
+        }
+        $d['qr_window'] = (int) $d['qr_window'];
+        $t = $this->tenant($request);
+        $t->update(['settings' => array_merge($t->settings, $d)]);
+
+        return back()->with('ok', 'حُفظت إعدادات تجربة العميل.');
     }
 
     private function reportQuery(Request $request): array

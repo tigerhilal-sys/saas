@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Services\Access;
 use App\Services\Push;
 use App\Services\Sms;
+use App\Support\Experience;
 use App\Support\Tenancy;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -34,9 +35,12 @@ class SendNotification implements ShouldQueue
             $tenant = Tenant::findOrFail($this->tenantId);
             $branch = Branch::findOrFail($order->branch_id);
             try {
-                [$status, $detail] = $n->channel === 'push'
-                    ? $this->push($push, $order, $tenant, $branch)
-                    : $this->sms($sms, $order, $tenant);
+                // لا إشعارات لطلب انتهى، ولو بقيت مهمته في الطابور.
+                [$status, $detail] = match (true) {
+                    in_array($order->status, ['delivered', 'cancelled'], true) => ['skipped', 'انتهى الطلب'],
+                    $n->channel === 'push' => $this->push($push, $order, $tenant, $branch, (string) $n->event),
+                    default => $this->sms($sms, $order, $tenant),
+                };
             } catch (\Throwable $e) {
                 [$status, $detail] = ['failed', Str::limit($e->getMessage(), 200)];
             }
@@ -54,15 +58,19 @@ class SendNotification implements ShouldQueue
         return mb_substr($tradeName, 0, max(0, 70 - mb_strlen($tail))).$tail;
     }
 
-    private function push(Push $push, Order $order, Tenant $tenant, Branch $branch): array
+    private function push(Push $push, Order $order, Tenant $tenant, Branch $branch, string $event): array
     {
+        if (! Experience::get($tenant, 'push_enabled')) {
+            return ['skipped', 'الإشعارات معطلة للمنشأة'];
+        }
         if (! Push::configured()) {
             return ['skipped', 'مفاتيح VAPID غير مضبوطة'];
         }
         $subs = DB::table('push_subscriptions')->where('order_id', $order->id)->get();
+        $called = $event === '' || str_starts_with($event, 'called');
         $r = $push->send($subs, [
-            'title' => "طلبك رقم {$order->number} جاهز",
-            'body' => $tenant->trade_name.' — '.$branch->name,
+            'title' => $tenant->trade_name.' — '.$branch->name,
+            'body' => Experience::get($tenant, $called ? 'text_called' : 'text_update'),
             'url' => $order->trackingUrl(), 'tag' => 'order-'.$order->id,
         ]);
         if ($r['expired']) {

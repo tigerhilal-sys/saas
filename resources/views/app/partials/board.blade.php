@@ -5,6 +5,10 @@
     @forelse ($groups[$status] ?? [] as $o)
       <article class="order">
         <div class="row between"><span class="num">{{ $o->number }}</span><span class="small muted">{{ dt($o->received_at, 'H:i') }} · {{ (int) $o->received_at->diffInMinutes(now()) }} د</span></div>
+        @if ($q = $qr[$o->id] ?? null)
+          @if ($q->contains('claimed', true))<span class="badge connected">📱 الجوال مربوط</span>
+          @elseif ($q->contains('open', true))<span class="badge pending">رمز الستاند مفتوح</span>@endif
+        @endif
         @if ($o->items)<ul>@foreach ($o->items as $item)<li>{{ $item['qty'] }} × {{ $item['name'] }}</li>@endforeach</ul>@endif
         @if (($n = $notes[$o->id] ?? null) && $o->status === 'called')
           <div class="small muted">@foreach ($n->slice(-2) as $note){{ strtoupper($note->channel) }}: <span class="badge {{ $note->status }}">{{ ['queued'=>'بالانتظار','sent'=>'أُرسل','failed'=>'فشل','skipped'=>'لم يُرسل'][$note->status] }}</span> @endforeach</div>

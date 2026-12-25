@@ -140,7 +140,10 @@ class OrdersCallingTest extends TestCase
         $this->loginAs($t->owner)->get('/app/ratings')->assertOk()->assertDontSee('<script>alert(1)</script>', false);
 
         $this->travel(3)->days();
-        $this->get("/t/$token")->assertStatus(410);
+        // الرابط المنتهي لا يعرض الطلب: يعيد لصفحة المنشأة، والحالة والاشتراك مرفوضان.
+        $this->get("/t/$token")->assertRedirect("/q/{$t->branch->public_token}/home");
+        $this->getJson("/t/$token/status")->assertStatus(410);
+        $this->subscribePush($o)->assertStatus(410);
     }
 
     public function test_qr_lookup_and_call_screen_show_numbers_only(): void

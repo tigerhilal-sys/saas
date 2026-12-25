@@ -18,6 +18,8 @@ Route::controller(PublicController::class)->group(function () {
         Route::get('/t/{token}/status', 'trackStatus')->name('track.status');
         Route::get('/t/{token}/manifest.webmanifest', 'manifest')->name('track.manifest');
         Route::get('/q/{branch}', 'branch')->name('qr');
+        Route::get('/q/{branch}/home', 'home')->name('qr.home');
+        Route::get('/q/{branch}/manifest.webmanifest', 'branchManifest')->name('qr.manifest');
         Route::get('/screen/{token}', 'screen')->name('screen');
         Route::get('/screen/{token}/data', 'screenData')->name('screen.data');
     });
@@ -25,6 +27,7 @@ Route::controller(PublicController::class)->group(function () {
         Route::post('/t/{token}/push', 'subscribe')->name('track.push');
         Route::post('/t/{token}/rate', 'rate')->name('track.rate');
         Route::post('/q/{branch}', 'find');
+        Route::post('/q/{branch}/claim', 'claim')->name('qr.claim');
     });
 });
 
@@ -75,6 +78,8 @@ Route::prefix('/app')->name('app.')->middleware(['tenant', 'auth.session'])->gro
             // هوية المنشأة وإعداداتها تسري على كل الفروع: للمالك وحده.
             Route::get('/identity', 'identity')->middleware('role:owner')->name('identity');
             Route::post('/identity', 'saveIdentity')->middleware('role:owner');
+            Route::get('/experience', 'experience')->middleware('role:owner')->name('experience');
+            Route::post('/experience', 'saveExperience')->middleware('role:owner');
             Route::get('/reports', 'reports')->name('reports');
             Route::get('/reports.csv', 'reportsCsv')->name('reports.csv');
             Route::get('/ratings', 'ratings')->name('ratings');

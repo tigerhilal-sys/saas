@@ -10,7 +10,7 @@
     <button class="btn ghost sm noprint" data-print type="button">طباعة</button>
   </div>
   <div class="card noprint"><h2>السجل</h2>
-    <table>@foreach ($events as $e)<tr><td>{{ ['received'=>'استلام','preparing'=>'بدء التجهيز','ready'=>'جاهز','called'=>'نداء','recalled'=>'إعادة نداء','delivered'=>'تسليم','cancelled'=>'إلغاء'][$e->type] ?? $e->type }}</td><td>{{ dt($e->created_at, 'H:i:s') }}</td></tr>@endforeach</table>
+    <table>@foreach ($events as $e)<tr><td>{{ ['received'=>'استلام','preparing'=>'بدء التجهيز','ready'=>'جاهز','called'=>'نداء','recalled'=>'إعادة نداء','delivered'=>'تسليم','cancelled'=>'إلغاء','qr_claimed'=>'ربط جوال العميل'][$e->type] ?? $e->type }}</td><td>{{ dt($e->created_at, 'H:i:s') }}</td></tr>@endforeach</table>
     @if ($notes->count())<h3 class="sp">التنبيهات</h3><table>@foreach ($notes as $n)<tr><td>{{ strtoupper($n->channel) }}</td><td><span class="badge {{ $n->status }}">{{ $n->status }}</span></td><td class="small">{{ $n->detail }}</td><td>{{ dt($n->created_at, 'H:i:s') }}</td></tr>@endforeach</table>@endif
     @if (! in_array($order->status, ['delivered','cancelled']))
       <form class="sp" method="post" action="{{ route('app.orders.status', $order->id) }}" data-confirm="إلغاء الطلب؟">@csrf<input type="hidden" name="status" value="cancelled"><button class="btn bad sm">إلغاء الطلب</button></form>

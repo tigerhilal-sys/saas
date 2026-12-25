@@ -27,7 +27,11 @@ class OrderController extends TenantController
             ->where('created_at', '>', now()->subHours(24))->orderBy('received_at')->limit(300)->get();
         $notes = DB::table('notifications')->whereIn('order_id', $rows->pluck('id'))->orderBy('id')->get()->groupBy('order_id');
 
-        return ['branch' => $branch, 'groups' => $rows->groupBy('status'), 'statuses' => $statuses, 'notes' => $notes];
+        $qr = DB::table('qr_sessions')->whereIn('order_id', $rows->pluck('id'))->orderBy('id')
+            ->selectRaw("order_id, status = 'claimed' as claimed, status = 'active' and expires_at > clock_timestamp() as open")
+            ->get()->groupBy('order_id');
+
+        return ['branch' => $branch, 'groups' => $rows->groupBy('status'), 'statuses' => $statuses, 'notes' => $notes, 'qr' => $qr];
     }
 
     public function index(Request $request)
